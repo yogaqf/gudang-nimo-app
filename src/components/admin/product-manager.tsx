@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   FolderCog,
@@ -214,6 +214,7 @@ export function ProductManager({
 
   // Filter daftar produk
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<ProductStatusFilter>("all");
@@ -290,7 +291,7 @@ export function ProductManager({
   }, [products, categories.length, propertyFilter]);
 
   const filteredProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     return products.filter((product) => {
       if (propertyFilter !== "all" && product.propertyId !== propertyFilter) {
         return false;
@@ -328,7 +329,7 @@ export function ProductManager({
         product.description,
       ].some((value) => value.toLowerCase().includes(query));
     });
-  }, [products, search, propertyFilter, categoryFilter, statusFilter]);
+  }, [products, deferredSearch, propertyFilter, categoryFilter, statusFilter]);
 
   const hasActiveFilters =
     search.trim() !== "" ||

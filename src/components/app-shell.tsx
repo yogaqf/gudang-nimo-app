@@ -66,6 +66,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { logoutAction } from "@/lib/auth/actions";
 import { getInitials, ROLE_LABEL } from "@/lib/auth/roles";
@@ -235,83 +236,13 @@ export function AppShell({
 
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon" variant="sidebar">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild tooltip="Gudang Nimo">
-                <Link href={nav.home}>
-                  <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <Warehouse className="size-4" />
-                  </div>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">Gudang Nimo</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {workspace}
-                    </span>
-                  </div>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>{nav.label}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {nav.items.map((item) => {
-                  if (item.action === "cart") {
-                    return (
-                      <SidebarMenuItem key={item.label}>
-                        <SidebarMenuButton
-                          tooltip={item.label}
-                          onClick={() => cart?.openCart()}
-                          className="cursor-pointer"
-                        >
-                          <item.icon />
-                          <span>{item.label}</span>
-                          {cartCount > 0 && (
-                            <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-medium text-primary-foreground">
-                              {cartCount}
-                            </span>
-                          )}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  }
-                  return (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        asChild
-                        tooltip={item.label}
-                        isActive={isItemActive(item, pathname)}
-                      >
-                        <Link href={item.href}>
-                          <item.icon />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-
-        <SidebarFooter>
-          <div className="rounded-lg border border-dashed bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
-            <span className="font-medium text-foreground">
-              Fase 3 · Store Request
-            </span>
-            <br />
-            Store Request, katalog, mutasi stok &amp; notifikasi tersimpan di
-            database.
-          </div>
-        </SidebarFooter>
-      </Sidebar>
+      <AppShellSidebar
+        nav={nav}
+        workspace={workspace}
+        pathname={pathname}
+        cartCount={cartCount}
+        onOpenCart={() => cart?.openCart()}
+      />
 
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-background/80 px-3 backdrop-blur-md sm:px-4">
@@ -528,5 +459,108 @@ export function AppShell({
         </div>
       </SidebarInset>
     </SidebarProvider>
+  );
+}
+
+function AppShellSidebar({
+  nav,
+  workspace,
+  pathname,
+  cartCount,
+  onOpenCart,
+}: {
+  nav: { label: string; home: string; items: NavItem[] };
+  workspace: string;
+  pathname: string;
+  cartCount: number;
+  onOpenCart: () => void;
+}) {
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  function closeMobileSidebar() {
+    if (isMobile) setOpenMobile(false);
+  }
+
+  return (
+    <Sidebar collapsible="icon" variant="sidebar">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" asChild tooltip="Gudang Nimo">
+              <Link href={nav.home} onClick={closeMobileSidebar}>
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <Warehouse className="size-4" />
+                </div>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">Gudang Nimo</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {workspace}
+                  </span>
+                </div>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>{nav.label}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {nav.items.map((item) => {
+                if (item.action === "cart") {
+                  return (
+                    <SidebarMenuItem key={item.label}>
+                      <SidebarMenuButton
+                        tooltip={item.label}
+                        onClick={() => {
+                          closeMobileSidebar();
+                          onOpenCart();
+                        }}
+                        className="cursor-pointer"
+                      >
+                        <item.icon />
+                        <span>{item.label}</span>
+                        {cartCount > 0 && (
+                          <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-medium text-primary-foreground">
+                            {cartCount}
+                          </span>
+                        )}
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                }
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      asChild
+                      tooltip={item.label}
+                      isActive={isItemActive(item, pathname)}
+                    >
+                      <Link href={item.href} onClick={closeMobileSidebar}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <div className="rounded-lg border border-dashed bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
+          <span className="font-medium text-foreground">
+            Fase 3 · Store Request
+          </span>
+          <br />
+          Store Request, katalog, mutasi stok &amp; notifikasi tersimpan di
+          database.
+        </div>
+      </SidebarFooter>
+    </Sidebar>
   );
 }

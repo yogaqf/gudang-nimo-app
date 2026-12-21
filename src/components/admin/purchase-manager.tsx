@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useDeferredValue, useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Boxes,
@@ -110,6 +110,7 @@ export function PurchaseManager({
 
   const [propertyFilter, setPropertyFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [detailPurchase, setDetailPurchase] = useState<PurchaseView | null>(
     null,
   );
@@ -167,7 +168,7 @@ export function PurchaseManager({
   }, [scopedPurchases]);
 
   const filteredPurchases = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     if (!query) return scopedPurchases;
     return scopedPurchases.filter(
       (item) =>
@@ -177,7 +178,7 @@ export function PurchaseManager({
         item.propertyName.toLowerCase().includes(query) ||
         item.createdByName.toLowerCase().includes(query),
     );
-  }, [scopedPurchases, search]);
+  }, [scopedPurchases, deferredSearch]);
 
   const formProducts = useMemo(
     () => products.filter((product) => product.propertyId === formPropertyId),

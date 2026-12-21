@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import {
   Package,
   PackageSearch,
@@ -53,6 +53,7 @@ export function Catalog() {
     openCart,
   } = useCart();
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
   const qtyByProduct = useMemo(() => {
@@ -61,7 +62,17 @@ export function Catalog() {
     return map;
   }, [lines]);
 
-  const query = search.trim().toLowerCase();
+  const productsByCategory = useMemo(() => {
+    const map = new Map<string, CatalogProduct[]>();
+    for (const product of products) {
+      const list = map.get(product.categoryId) ?? [];
+      list.push(product);
+      map.set(product.categoryId, list);
+    }
+    return map;
+  }, [products]);
+
+  const query = deferredSearch.trim().toLowerCase();
   const filtered = useMemo(
     () =>
       products.filter((product) => {
@@ -82,20 +93,23 @@ export function Catalog() {
     [products],
   );
 
-  function handleAdd(product: CatalogProduct) {
-    if (product.stock <= 0) return;
-    const inCart = qtyByProduct.get(product.id) ?? 0;
-    if (inCart >= product.stock) {
-      toast.warning("Mencapai batas stok", {
-        description: `Stok ${product.name} tersisa ${formatNumber(product.stock)} ${product.unit}.`,
+  const handleAdd = useCallback(
+    (product: CatalogProduct) => {
+      if (product.stock <= 0) return;
+      const inCart = qtyByProduct.get(product.id) ?? 0;
+      if (inCart >= product.stock) {
+        toast.warning("Mencapai batas stok", {
+          description: `Stok ${product.name} tersisa ${formatNumber(product.stock)} ${product.unit}.`,
+        });
+        return;
+      }
+      addItem(product);
+      toast.success(`${product.name} ditambahkan`, {
+        description: `${formatIDR(product.price)} / ${product.unit} · ${inCart + 1} di keranjang`,
       });
-      return;
-    }
-    addItem(product);
-    toast.success(`${product.name} ditambahkan`, {
-      description: `${formatIDR(product.price)} / ${product.unit} · ${inCart + 1} di keranjang`,
-    });
-  }
+    },
+    [qtyByProduct, addItem],
+  );
 
   function resetFilters() {
     setSearch("");
@@ -215,9 +229,7 @@ export function Catalog() {
                 </span>
               </button>
               {categories.map((category) => {
-                const count = products.filter(
-                  (product) => product.categoryId === category.id,
-                ).length;
+                const count = productsByCategory.get(category.id)?.length ?? 0;
                 const active = activeCategory === category.id;
                 return (
                   <button
@@ -267,9 +279,8 @@ export function Catalog() {
           ) : isBrowsingAll ? (
             <div className="flex flex-col gap-8">
               {categories.map((category) => {
-                const categoryProducts = products.filter(
-                  (product) => product.categoryId === category.id,
-                );
+                const categoryProducts =
+                  productsByCategory.get(category.id) ?? [];
                 if (categoryProducts.length === 0) return null;
                 return (
                   <section key={category.id} className="space-y-3">
@@ -349,7 +360,7 @@ export function Catalog() {
   );
 }
 
-function ProductGrid({
+const ProductGrid = memo(function ProductGrid({
   products,
   qtyByProduct,
   onAdd,
@@ -367,7 +378,7 @@ function ProductGrid({
           <Card
             key={product.id}
             className={cn(
-              "group relative gap-0 overflow-hidden py-0 transition-all duration-200",
+              "group relative gap-0 overflow-hidden py-0 transition-shadow duration-150 [content-visibility:auto] [contain-intrinsic-size:260px]",
               out
                 ? "opacity-80"
                 : "hover:border-primary/30 hover:shadow-md",
@@ -384,6 +395,8 @@ function ProductGrid({
                 <img
                   src={product.imageUrl}
                   alt={product.name}
+                  loading="lazy"
+                  decoding="async"
                   className={cn(
                     "size-full object-cover transition-transform duration-300",
                     !out && "group-hover:scale-105",
@@ -495,4 +508,4 @@ function ProductGrid({
       })}
     </div>
   );
-}
+});

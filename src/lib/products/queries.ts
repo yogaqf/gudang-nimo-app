@@ -181,7 +181,8 @@ export async function getProductPurchaseHistory(): Promise<
     .from(purchaseItems)
     .innerJoin(purchases, eq(purchaseItems.purchaseId, purchases.id))
     .where(isNotNull(purchaseItems.productId))
-    .orderBy(desc(purchases.createdAt), asc(purchaseItems.unitPrice));
+    .orderBy(desc(purchases.createdAt), asc(purchaseItems.unitPrice))
+    .limit(500);
 
   const grouped: Record<string, ProductPurchaseHistoryItem[]> = {};
   for (const row of rows) {

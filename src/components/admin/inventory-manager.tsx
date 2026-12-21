@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useDeferredValue, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -147,6 +147,7 @@ export function InventoryManager({
 
   // Filter riwayat pergerakan stok
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [typeFilter, setTypeFilter] = useState<"all" | MovementType>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
 
@@ -232,7 +233,7 @@ export function InventoryManager({
   );
 
   const filteredMovements = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     return movements.filter((movement) => {
       if (typeFilter !== "all" && movement.type !== typeFilter) return false;
       if (
@@ -253,7 +254,7 @@ export function InventoryManager({
         movement.referenceNumber ?? "",
       ].some((value) => value.toLowerCase().includes(query));
     });
-  }, [movements, search, typeFilter, propertyFilter]);
+  }, [movements, deferredSearch, typeFilter, propertyFilter]);
 
   const hasMovementFilters =
     search.trim() !== "" || typeFilter !== "all" || propertyFilter !== "all";

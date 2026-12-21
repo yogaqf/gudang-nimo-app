@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Ban,
@@ -97,6 +97,7 @@ export function StoreRequestManager({
   const [filter, setFilter] = useState<FilterKey>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [reasonDialog, setReasonDialog] = useState<{
@@ -150,7 +151,7 @@ export function StoreRequestManager({
 
   const filteredRequests = useMemo(() => {
     const activeFilter = FILTERS.find((item) => item.key === filter);
-    const normalizedQuery = query.trim().toLowerCase();
+    const normalizedQuery = deferredQuery.trim().toLowerCase();
 
     return scopedRequests.filter((req) => {
       if (activeFilter?.statuses && !activeFilter.statuses.includes(req.status)) {
@@ -165,7 +166,7 @@ export function StoreRequestManager({
         req.propertyCode.toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [scopedRequests, filter, query]);
+  }, [scopedRequests, filter, deferredQuery]);
 
   function openReasonModal(sr: StoreRequestView, dialogMode: ReasonDialogMode) {
     setReasonDialog({ sr, mode: dialogMode });
