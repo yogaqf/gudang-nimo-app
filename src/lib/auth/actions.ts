@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -178,5 +179,6 @@ export async function logoutAction(): Promise<void> {
     });
   }
 
+  revalidatePath("/", "layout");
   redirect("/login");
 }

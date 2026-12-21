@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Clock,
   Eye,
+  MessageCircle,
   Package,
   Plus,
   ShoppingBag,
@@ -34,7 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import { formatIDR } from "@/lib/format";
+import { buildSrWhatsAppUrl, formatIDR } from "@/lib/format";
 import { SR_STATUS_CLASS } from "@/lib/status";
 import type { StoreRequestView } from "@/lib/store-requests/types";
 import type { SrStatus } from "@/lib/types";
@@ -337,14 +338,40 @@ export function RequestsList({
                         {formatIDR(request.total)}
                       </p>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelected(request)}
-                    >
-                      <Eye />
-                      Lihat detail
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                        asChild
+                      >
+                        <a
+                          href={buildSrWhatsAppUrl({
+                            requestNumber: request.requestNumber,
+                            propertyName: request.propertyName,
+                            department: request.department,
+                            requesterName: request.requesterName,
+                            status: request.status,
+                            note: request.note,
+                            total: request.total,
+                            items: request.items,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <MessageCircle />
+                          Share WA
+                        </a>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelected(request)}
+                      >
+                        <Eye />
+                        Lihat detail
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -543,7 +570,30 @@ export function RequestsList({
                   </div>
                 )}
 
-              <DialogFooter>
+              <DialogFooter className="flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                  asChild
+                >
+                  <a
+                    href={buildSrWhatsAppUrl({
+                      requestNumber: selected.requestNumber,
+                      propertyName: selected.propertyName,
+                      department: selected.department,
+                      requesterName: selected.requesterName,
+                      status: selected.status,
+                      note: selected.note,
+                      total: selected.total,
+                      items: selected.items,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle />
+                    Share WA
+                  </a>
+                </Button>
                 <Button variant="outline" onClick={() => setSelected(null)}>
                   Tutup
                 </Button>

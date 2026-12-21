@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
   ClipboardCheck,
+  MessageCircle,
   Minus,
   Plus,
   Send,
@@ -35,7 +36,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { formatIDR } from "@/lib/format";
+import { buildSrWhatsAppUrl, formatIDR } from "@/lib/format";
 import type { DemoRequest } from "@/lib/types";
 
 export function CartSheet() {
@@ -286,7 +287,32 @@ export function CartSheet() {
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="flex-wrap gap-2">
+            {successRequest && (
+              <Button
+                variant="outline"
+                className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                asChild
+              >
+                <a
+                  href={buildSrWhatsAppUrl({
+                    requestNumber: successRequest.number,
+                    propertyName: successRequest.property,
+                    department: successRequest.department,
+                    requesterName: successRequest.requester,
+                    status: successRequest.status,
+                    note: successRequest.note,
+                    total: successRequest.total,
+                    items: successRequest.items,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageCircle />
+                  Share WA
+                </a>
+              </Button>
+            )}
             <Button
               variant="outline"
               onClick={() => setSuccessRequest(null)}

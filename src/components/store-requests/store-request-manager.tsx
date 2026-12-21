@@ -16,6 +16,7 @@ import {
   Package,
   PackageCheck,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -54,6 +55,7 @@ import {
   approveStoreRequestAction,
   cancelStoreRequestAction,
   completeStoreRequestAction,
+  deleteStoreRequestAction,
   processStoreRequestAction,
   rejectStoreRequestAction,
 } from "@/lib/store-requests/actions";
@@ -103,6 +105,9 @@ export function StoreRequestManager({
   } | null>(null);
   const [reasonText, setReasonText] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StoreRequestView | null>(
+    null,
+  );
 
   const selected = useMemo(
     () => requests.find((item) => item.id === selectedId) ?? null,
@@ -227,6 +232,23 @@ export function StoreRequestManager({
       setReasonDialog(null);
       setReasonText("");
       setReasonError(null);
+      router.refresh();
+    });
+  }
+
+  function handleDeleteSr() {
+    if (!deleteTarget) return;
+    startTransition(async () => {
+      const result = await deleteStoreRequestAction({
+        requestId: deleteTarget.id,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message);
+      setDeleteTarget(null);
+      setSelectedId(null);
       router.refresh();
     });
   }
@@ -531,6 +553,16 @@ export function StoreRequestManager({
                       <Eye />
                       Detail
                     </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground hover:text-destructive"
+                      disabled={isPending}
+                      onClick={() => setDeleteTarget(sr)}
+                      aria-label={`Hapus ${sr.requestNumber}`}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
                   </div>
                 </div>
               </CardContent>
@@ -708,6 +740,14 @@ export function StoreRequestManager({
                 )}
 
               <DialogFooter className="flex-wrap gap-2">
+                <Button
+                  variant="destructive"
+                  disabled={isPending}
+                  onClick={() => setDeleteTarget(selected)}
+                >
+                  <Trash2 />
+                  Hapus SR
+                </Button>
                 {!SR_TERMINAL_STATUSES.includes(selected.status) && (
                   <Button
                     variant="outline"
@@ -862,6 +902,48 @@ export function StoreRequestManager({
                   {reasonDialog.mode === "reject"
                     ? "Konfirmasi Tolak"
                     : "Konfirmasi Batalkan"}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete SR Confirmation Dialog */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {deleteTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  Hapus Store Request {deleteTarget.requestNumber}?
+                </DialogTitle>
+                <DialogDescription>
+                  {SR_STOCK_DEDUCTED_STATUSES.includes(deleteTarget.status)
+                    ? "SR ini sudah mengurangi stok. Menghapus transaksi akan otomatis mengembalikan stok produk ke gudang."
+                    : "Transaksi Store Request ini akan dihapus permanen dari database."}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => setDeleteTarget(null)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={isPending}
+                  onClick={handleDeleteSr}
+                >
+                  {isPending && <Loader2 className="animate-spin" />}
+                  Ya, Hapus SR
                 </Button>
               </DialogFooter>
             </>

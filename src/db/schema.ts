@@ -84,6 +84,27 @@ export const categories = pgTable("categories", {
     .$onUpdate(() => new Date()),
 });
 
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    code: text("code").notNull().unique(),
+    contactPerson: text("contact_person").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    email: text("email").notNull().default(""),
+    address: text("address").notNull().default(""),
+    note: text("note").notNull().default(""),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [index("suppliers_active_idx").on(table.isActive)],
+);
+
 // ---------------------------------------------------------------------------
 // Users & sessions
 // ---------------------------------------------------------------------------
@@ -442,6 +463,7 @@ export const auditLogs = pgTable(
 // ---------------------------------------------------------------------------
 
 export type PropertyRow = typeof properties.$inferSelect;
+export type SupplierRow = typeof suppliers.$inferSelect;
 export type CategoryRow = typeof categories.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
 export type ProductRow = typeof products.$inferSelect;

@@ -8,9 +8,10 @@ import {
   properties,
   purchaseItems,
   purchases,
+  suppliers,
   users,
 } from "@/db/schema";
-import { requireRole } from "@/lib/auth/dal";
+import { requireRoles } from "@/lib/auth/dal";
 import type { PropertyOption } from "@/lib/users/types";
 import type {
   PurchaseItemView,
@@ -22,10 +23,12 @@ export async function getPurchasesPageData(): Promise<{
   purchases: PurchaseView[];
   products: PurchaseProductOption[];
   properties: PropertyOption[];
+  suppliers: string[];
 }> {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
 
-  const [purchaseRows, productRows, propertyRows] = await Promise.all([
+  const [purchaseRows, productRows, propertyRows, supplierRows] =
+    await Promise.all([
     db
       .select({
         id: purchases.id,
@@ -72,6 +75,11 @@ export async function getPurchasesPageData(): Promise<{
       })
       .from(properties)
       .orderBy(asc(properties.name)),
+    db
+      .select({ name: suppliers.name })
+      .from(suppliers)
+      .where(eq(suppliers.isActive, true))
+      .orderBy(asc(suppliers.name)),
   ]);
 
   const itemsByPurchase = new Map<string, PurchaseItemView[]>();
@@ -139,5 +147,6 @@ export async function getPurchasesPageData(): Promise<{
     purchases: purchaseViews,
     products: productRows,
     properties: propertyRows,
+    suppliers: supplierRows.map((row) => row.name),
   };
 }

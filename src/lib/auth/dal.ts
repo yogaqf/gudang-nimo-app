@@ -23,3 +23,10 @@ export async function requireRole(role: Role): Promise<SessionUser> {
   if (user.role !== role) redirect(ROLE_HOME[user.role]);
   return user;
 }
+
+/** Wajib login dengan salah satu role yang diizinkan. */
+export async function requireRoles(roles: Role[]): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!roles.includes(user.role)) redirect(ROLE_HOME[user.role]);
+  return user;
+}

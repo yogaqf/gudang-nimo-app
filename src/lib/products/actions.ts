@@ -166,10 +166,10 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-/** Ambil aktor admin yang sedang login; null bila bukan admin. */
+/** Ambil aktor admin atau finance yang sedang login; null bila bukan. */
 async function getAdminActor(): Promise<SessionUser | null> {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return null;
+  if (!user || (user.role !== "admin" && user.role !== "finance")) return null;
   return user;
 }
 
@@ -177,6 +177,9 @@ function revalidateCatalogPages() {
   revalidatePath("/admin/products");
   revalidatePath("/admin/inventory");
   revalidatePath("/admin");
+  revalidatePath("/finance/products");
+  revalidatePath("/finance/inventory");
+  revalidatePath("/finance");
   revalidatePath("/staff");
   revalidatePath("/staff/requests");
 }

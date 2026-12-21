@@ -61,3 +61,30 @@ export function buildSrNumber(date: Date, departmentCode: string, sequence: numb
   const day = String(date.getDate()).padStart(2, "0");
   return `SR-${departmentCode}-${year}${month}${day}-${String(sequence).padStart(3, "0")}`;
 }
+
+export function buildSrWhatsAppUrl(params: {
+  requestNumber: string;
+  propertyName: string;
+  department: string;
+  requesterName: string;
+  status: string;
+  note: string;
+  total: number;
+  items: Array<{ name: string; qty: number; unit: string }>;
+}): string {
+  const lines = [
+    `*Store Request: ${params.requestNumber}*`,
+    `Property: ${params.propertyName}`,
+    `Departemen: ${params.department || "-"}`,
+    `Requester: ${params.requesterName}`,
+    `Status: ${params.status}`,
+    "",
+    "*Daftar Barang:*",
+    ...params.items.map((item, i) => `${i + 1}. ${item.name} (${item.qty} ${item.unit})`),
+    "",
+    `Total Nilai: ${formatIDR(params.total)}`,
+    params.note ? `Catatan: ${params.note}` : "",
+  ].filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""));
+
+  return `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+}

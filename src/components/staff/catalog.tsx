@@ -359,7 +359,7 @@ function ProductGrid({
   onAdd: (product: CatalogProduct) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
       {products.map((product) => {
         const inCart = qtyByProduct.get(product.id) ?? 0;
         const out = product.stock <= 0;
@@ -370,24 +370,12 @@ function ProductGrid({
               "group relative gap-0 overflow-hidden py-0 transition-all duration-200",
               out
                 ? "opacity-80"
-                : "hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md",
+                : "hover:border-primary/30 hover:shadow-md",
             )}
           >
-            <button
-              type="button"
-              onClick={() => onAdd(product)}
-              disabled={out}
-              aria-label={
-                out
-                  ? `${product.name} stok habis`
-                  : `Tambah ${product.name} ke keranjang`
-              }
-              className="absolute inset-0 z-10 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
-            />
-
             <div
               className={cn(
-                "relative flex h-36 items-center justify-center overflow-hidden bg-linear-to-br",
+                "relative flex h-28 items-center justify-center overflow-hidden bg-linear-to-br sm:h-36",
                 product.categoryGradient,
               )}
             >
@@ -440,37 +428,37 @@ function ProductGrid({
               )}
             </div>
 
-            <div className="flex flex-1 flex-col gap-2.5 p-4">
+            <div className="flex flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
               <div className="space-y-1">
-                <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                <p className="flex items-center gap-1 truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                   <span aria-hidden>{product.categoryEmoji}</span>
-                  {product.categoryName}
+                  <span className="truncate">{product.categoryName}</span>
                 </p>
-                <h3 className="line-clamp-1 text-sm leading-snug font-semibold">
+                <h3 className="line-clamp-2 text-xs leading-snug font-semibold sm:line-clamp-1 sm:text-sm">
                   {product.name}
                 </h3>
-                <p className="font-mono text-[11px] text-muted-foreground">
+                <p className="truncate font-mono text-[10px] text-muted-foreground sm:text-[11px]">
                   {product.sku}
                 </p>
               </div>
 
-              <p className="line-clamp-2 min-h-8 text-xs leading-relaxed text-muted-foreground">
+              <p className="hidden line-clamp-2 min-h-8 text-xs leading-relaxed text-muted-foreground sm:block">
                 {product.description || "—"}
               </p>
 
-              <div className="mt-auto space-y-2.5 pt-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-base font-semibold tracking-tight tabular-nums">
+              <div className="mt-auto space-y-2 pt-1 sm:space-y-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <p className="text-sm font-semibold tracking-tight tabular-nums sm:text-base">
                     {formatIDR(product.price)}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    per {product.unit}
+                  <p className="text-[10px] text-muted-foreground sm:text-[11px]">
+                    / {product.unit}
                   </p>
                 </div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 text-xs",
+                      "inline-flex items-center gap-1 text-[11px] sm:text-xs",
                       out
                         ? "font-medium text-destructive"
                         : product.stock <= product.minStock
@@ -478,24 +466,27 @@ function ProductGrid({
                           : "text-muted-foreground",
                     )}
                   >
-                    <Package className="size-3.5" />
+                    <Package className="size-3 sm:size-3.5" />
                     {out
-                      ? "Stok habis"
-                      : `Stok ${formatNumber(product.stock)} ${product.unit}`}
+                      ? "Habis"
+                      : `${formatNumber(product.stock)} ${product.unit}`}
                   </span>
-                  <span
-                    className={cn(
-                      "pointer-events-none inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-colors",
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={inCart > 0 ? "default" : "secondary"}
+                    disabled={out}
+                    onClick={() => onAdd(product)}
+                    aria-label={
                       out
-                        ? "bg-muted text-muted-foreground"
-                        : inCart > 0
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-secondary-foreground group-hover:bg-primary group-hover:text-primary-foreground",
-                    )}
+                        ? `${product.name} stok habis`
+                        : `Tambah ${product.name} ke keranjang`
+                    }
+                    className="h-7 px-2 text-[11px] sm:h-8 sm:px-2.5 sm:text-xs"
                   >
-                    <Plus className="size-3.5" />
-                    {inCart > 0 ? `Tambah (${inCart})` : "Tambah"}
-                  </span>
+                    <Plus className="size-3 sm:size-3.5" />
+                    {inCart > 0 ? `(${inCart})` : "Tambah"}
+                  </Button>
                 </div>
               </div>
             </div>

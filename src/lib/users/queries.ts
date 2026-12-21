@@ -4,12 +4,12 @@ import { asc, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { properties, users } from "@/db/schema";
-import { requireRole } from "@/lib/auth/dal";
+import { requireRoles } from "@/lib/auth/dal";
 import type { ManagedUser, PropertyOption } from "@/lib/users/types";
 
 /** Daftar pengguna untuk halaman manajemen (khusus Admin). Tanpa password hash. */
 export async function getManagedUsers(): Promise<ManagedUser[]> {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
 
   const rows = await db
     .select({
@@ -39,7 +39,7 @@ export async function getManagedUsers(): Promise<ManagedUser[]> {
 
 /** Pilihan property untuk form pengguna (khusus Admin). */
 export async function getPropertyOptions(): Promise<PropertyOption[]> {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
 
   return db
     .select({

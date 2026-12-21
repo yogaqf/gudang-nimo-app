@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Eye,
   Loader2,
+  Pencil,
   Plus,
   Receipt,
   Search,
@@ -58,7 +59,11 @@ import {
   formatIDR,
   formatNumber,
 } from "@/lib/format";
-import { createPurchaseAction } from "@/lib/purchases/actions";
+import {
+  createPurchaseAction,
+  deletePurchaseAction,
+  updatePurchaseAction,
+} from "@/lib/purchases/actions";
 import type {
   PurchaseProductOption,
   PurchaseView,
@@ -93,10 +98,12 @@ export function PurchaseManager({
   purchases,
   products,
   properties,
+  suppliers = [],
 }: {
   purchases: PurchaseView[];
   products: PurchaseProductOption[];
   properties: PropertyOption[];
+  suppliers?: string[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -106,6 +113,11 @@ export function PurchaseManager({
   const [detailPurchase, setDetailPurchase] = useState<PurchaseView | null>(
     null,
   );
+  const [editTarget, setEditTarget] = useState<PurchaseView | null>(null);
+  const [editSupplier, setEditSupplier] = useState("");
+  const [editInvoice, setEditInvoice] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<PurchaseView | null>(null);
 
   // Create purchase dialog state
   const [createOpen, setCreateOpen] = useState(false);
@@ -113,6 +125,7 @@ export function PurchaseManager({
     properties[0]?.id ?? "",
   );
   const [supplier, setSupplier] = useState("");
+  const [manualSupplierMode, setManualSupplierMode] = useState(false);
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([
@@ -191,6 +204,7 @@ export function PurchaseManager({
       propertyFilter !== "all" ? propertyFilter : (properties[0]?.id ?? "");
     setFormPropertyId(defaultProp);
     setSupplier("");
+    setManualSupplierMode(suppliers.length === 0);
     setInvoiceNumber("");
     setNote("");
     setLines([{ key: `line-${Date.now()}`, productId: "", qty: "1", unitPrice: "" }]);
@@ -230,6 +244,48 @@ export function PurchaseManager({
       }),
     );
     if (formError) setFormError(null);
+  }
+
+  function openEditDialog(purchase: PurchaseView) {
+    setEditTarget(purchase);
+    setEditSupplier(purchase.supplier);
+    setEditInvoice(purchase.invoiceNumber ?? "");
+    setEditNote(purchase.note);
+  }
+
+  function handleUpdatePurchase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editTarget) return;
+    startTransition(async () => {
+      const result = await updatePurchaseAction({
+        purchaseId: editTarget.id,
+        supplier: editSupplier,
+        invoiceNumber: editInvoice,
+        note: editNote,
+      });
+      if (!result.ok) {
+        toast.error("Gagal memperbarui pembelian", { description: result.error });
+        return;
+      }
+      toast.success(result.message);
+      setEditTarget(null);
+      router.refresh();
+    });
+  }
+
+  function handleDeletePurchase() {
+    if (!deleteTarget) return;
+    startTransition(async () => {
+      const result = await deletePurchaseAction({ purchaseId: deleteTarget.id });
+      if (!result.ok) {
+        toast.error("Gagal menghapus pembelian", { description: result.error });
+        return;
+      }
+      toast.success(result.message);
+      setDeleteTarget(null);
+      setDetailPurchase(null);
+      router.refresh();
+    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -458,14 +514,33 @@ export function PurchaseManager({
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          onClick={() => setDetailPurchase(purchase)}
-                        >
-                          <Eye />
-                          Detail
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => setDetailPurchase(purchase)}
+                          >
+                            <Eye />
+                            Detail
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => openEditDialog(purchase)}
+                            aria-label={`Edit ${purchase.purchaseNumber}`}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={() => setDeleteTarget(purchase)}
+                            aria-label={`Hapus ${purchase.purchaseNumber}`}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -511,18 +586,66 @@ export function PurchaseManager({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="purchase-supplier">
-                  Supplier <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="purchase-supplier"
-                  value={supplier}
-                  onChange={(event) => {
-                    setSupplier(event.target.value);
-                    if (formError) setFormError(null);
-                  }}
-                  placeholder="Contoh: PT Bali Bersih"
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="purchase-supplier">
+                    Supplier <span className="text-destructive">*</span>
+                  </Label>
+                  {manualSupplierMode && suppliers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManualSupplierMode(false);
+                        setSupplier("");
+                      }}
+                      className="text-[11px] font-medium text-primary hover:underline"
+                    >
+                      Pilih dari daftar
+                    </button>
+                  )}
+                </div>
+
+                {!manualSupplierMode && suppliers.length > 0 ? (
+                  <Select
+                    value={supplier}
+                    onValueChange={(value) => {
+                      if (value === "__manual__") {
+                        setManualSupplierMode(true);
+                        setSupplier("");
+                      } else {
+                        setSupplier(value);
+                      }
+                      if (formError) setFormError(null);
+                    }}
+                  >
+                    <SelectTrigger id="purchase-supplier">
+                      <SelectValue placeholder="Pilih supplier…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {suppliers.map((name) => (
+                        <SelectItem key={name} value={name}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="__manual__">
+                        + Ketik nama supplier lain…
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    id="purchase-supplier"
+                    value={supplier}
+                    onChange={(event) => {
+                      setSupplier(event.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder={
+                      suppliers.length === 0
+                        ? "Belum ada di Daftar Supplier — ketik nama supplier"
+                        : "Ketik nama supplier"
+                    }
+                  />
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -818,12 +941,147 @@ export function PurchaseManager({
                 </div>
               )}
 
-              <DialogFooter>
+              <DialogFooter className="gap-2">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isPending}
+                  onClick={() => setDeleteTarget(detailPurchase)}
+                >
+                  <Trash2 />
+                  Hapus
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => {
+                    const target = detailPurchase;
+                    setDetailPurchase(null);
+                    openEditDialog(target);
+                  }}
+                >
+                  <Pencil />
+                  Edit
+                </Button>
                 <Button
                   variant="outline"
                   onClick={() => setDetailPurchase(null)}
                 >
                   Tutup
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Purchase Dialog */}
+      <Dialog
+        open={Boolean(editTarget)}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {editTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Edit {editTarget.purchaseNumber}</DialogTitle>
+                <DialogDescription>
+                  Perbarui informasi supplier, nomor nota/faktur, atau catatan
+                  pembelian.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleUpdatePurchase} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-purchase-supplier">
+                    Supplier <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="edit-purchase-supplier"
+                    value={editSupplier}
+                    onChange={(event) => setEditSupplier(event.target.value)}
+                    disabled={isPending}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-purchase-invoice">
+                    No. Nota / Faktur
+                  </Label>
+                  <Input
+                    id="edit-purchase-invoice"
+                    value={editInvoice}
+                    onChange={(event) => setEditInvoice(event.target.value)}
+                    disabled={isPending}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-purchase-note">Catatan</Label>
+                  <Textarea
+                    id="edit-purchase-note"
+                    rows={2}
+                    value={editNote}
+                    onChange={(event) => setEditNote(event.target.value)}
+                    disabled={isPending}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isPending}
+                    onClick={() => setEditTarget(null)}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" disabled={isPending}>
+                    {isPending && <Loader2 className="animate-spin" />}
+                    Simpan Perubahan
+                  </Button>
+                </DialogFooter>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Purchase Confirmation */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {deleteTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  Hapus Pembelian {deleteTarget.purchaseNumber}?
+                </DialogTitle>
+                <DialogDescription>
+                  Stok produk dari pembelian ini akan dikurangi kembali dan Harga
+                  Perolehan (AVG) dikembalikan ke nilai sebelum transaksi.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => setDeleteTarget(null)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isPending}
+                  onClick={handleDeletePurchase}
+                >
+                  {isPending && <Loader2 className="animate-spin" />}
+                  Ya, Hapus Pembelian
                 </Button>
               </DialogFooter>
             </>

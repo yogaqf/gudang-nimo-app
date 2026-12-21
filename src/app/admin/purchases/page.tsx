@@ -8,12 +8,14 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPurchasesPage() {
-  const { purchases, products, properties } = await getPurchasesPageData();
+  const { purchases, products, properties, suppliers } =
+    await getPurchasesPageData();
   return (
     <PurchaseManager
       purchases={purchases}
       products={products}
       properties={properties}
+      suppliers={suppliers}
     />
   );
 }

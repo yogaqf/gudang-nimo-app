@@ -1140,3 +1140,141 @@ export async function completeStoreRequestAction(
     };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Delete Store Request (Admin / Finance)
+// Jika status masih Approved / Processing, stok otomatis dikembalikan.
+// ---------------------------------------------------------------------------
+
+export async function deleteStoreRequestAction(
+  input: StoreRequestIdInput,
+): Promise<StoreRequestActionResult<{ requestId: string }>> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Sesi berakhir. Silakan masuk kembali." };
+  if (user.role !== "admin" && user.role !== "finance") {
+    return {
+      ok: false,
+      error: "Hanya Admin atau Finance yang dapat menghapus Store Request.",
+    };
+  }
+
+  const parsed = approveStoreRequestSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "ID permintaan tidak valid.",
+    };
+  }
+
+  const { requestId } = parsed.data;
+
+  try {
+    const outcome = await db.transaction(async (tx) => {
+      const [sr] = await tx
+        .select({
+          id: storeRequests.id,
+          requestNumber: storeRequests.requestNumber,
+          status: storeRequests.status,
+          propertyId: storeRequests.propertyId,
+          total: storeRequests.total,
+        })
+        .from(storeRequests)
+        .where(eq(storeRequests.id, requestId))
+        .for("update");
+
+      if (!sr) {
+        throw new ActionRollbackError("Store Request tidak ditemukan.");
+      }
+
+      const shouldRestock = SR_STOCK_DEDUCTED_STATUSES.includes(sr.status);
+      if (shouldRestock) {
+        const items = await tx
+          .select({
+            productId: storeRequestItems.productId,
+            qty: storeRequestItems.qty,
+          })
+          .from(storeRequestItems)
+          .where(eq(storeRequestItems.requestId, sr.id));
+
+        for (const item of items) {
+          if (!item.productId) continue;
+
+          const [product] = await tx
+            .select({
+              id: products.id,
+              propertyId: products.propertyId,
+              stock: products.stock,
+            })
+            .from(products)
+            .where(eq(products.id, item.productId))
+            .for("update");
+
+          if (!product) continue;
+
+          const stockBefore = product.stock;
+          const stockAfter = stockBefore + item.qty;
+
+          await tx
+            .update(products)
+            .set({ stock: stockAfter })
+            .where(eq(products.id, product.id));
+
+          await tx.insert(stockMovements).values({
+            propertyId: product.propertyId,
+            productId: product.id,
+            type: "SR Cancel",
+            quantity: item.qty,
+            stockBefore,
+            stockAfter,
+            referenceType: "store_request_delete",
+            referenceId: sr.id,
+            referenceNumber: sr.requestNumber,
+            note: `Hapus SR ${sr.requestNumber} oleh ${user.role}. Stok dikembalikan.`,
+            performedById: user.id,
+          });
+        }
+      }
+
+      await tx.delete(storeRequests).where(eq(storeRequests.id, sr.id));
+
+      return {
+        requestId: sr.id,
+        requestNumber: sr.requestNumber,
+        status: sr.status,
+        restocked: shouldRestock,
+      };
+    });
+
+    await recordAuditLog({
+      userId: user.id,
+      userName: user.name,
+      userRole: user.role,
+      action: "sr.delete",
+      entityType: "store_request",
+      entityId: outcome.requestId,
+      description: `Menghapus Store Request ${outcome.requestNumber} (status: ${outcome.status})${outcome.restocked ? " dan mengembalikan stok" : ""}.`,
+      metadata: {
+        requestNumber: outcome.requestNumber,
+        status: outcome.status,
+        restocked: outcome.restocked,
+      },
+    });
+
+    revalidateStoreRequestPaths(outcome.restocked);
+
+    return {
+      ok: true,
+      message: `Store Request ${outcome.requestNumber} berhasil dihapus${outcome.restocked ? " dan stok dipulihkan" : ""}.`,
+      data: { requestId: outcome.requestId },
+    };
+  } catch (error) {
+    if (error instanceof ActionRollbackError) {
+      return { ok: false, error: error.message };
+    }
+    console.error("[store-requests] delete error:", error);
+    return {
+      ok: false,
+      error: "Gagal menghapus Store Request. Coba lagi beberapa saat.",
+    };
+  }
+}

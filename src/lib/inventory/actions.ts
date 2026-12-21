@@ -83,10 +83,10 @@ function fieldErrorsFromZod(error: z.ZodError): StockFieldErrors {
   return fieldErrors;
 }
 
-/** Ambil aktor admin yang sedang login; null bila bukan admin. */
+/** Ambil aktor admin atau finance yang sedang login; null bila bukan. */
 async function getAdminActor(): Promise<SessionUser | null> {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return null;
+  if (!user || (user.role !== "admin" && user.role !== "finance")) return null;
   return user;
 }
 
@@ -94,6 +94,9 @@ function revalidateInventoryPages() {
   revalidatePath("/admin/inventory");
   revalidatePath("/admin/products");
   revalidatePath("/admin");
+  revalidatePath("/finance/inventory");
+  revalidatePath("/finance/products");
+  revalidatePath("/finance");
   revalidatePath("/staff");
   revalidatePath("/staff/requests");
 }

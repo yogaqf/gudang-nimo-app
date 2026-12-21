@@ -19,6 +19,7 @@ import type {
   CreatePurchaseInput,
   PurchaseActionResult,
   PurchaseFieldErrors,
+  UpdatePurchaseInput,
 } from "./types";
 
 const UUID_PATTERN =
@@ -132,10 +133,10 @@ export async function createPurchaseAction(
   PurchaseActionResult<{ purchaseId: string; purchaseNumber: string }>
 > {
   const actor = await getCurrentUser();
-  if (!actor || actor.role !== "admin") {
+  if (!actor || (actor.role !== "admin" && actor.role !== "finance")) {
     return {
       ok: false,
-      error: "Akses ditolak. Hanya Admin/Storekeeper yang dapat mencatat pembelian.",
+      error: "Akses ditolak. Hanya Admin atau Finance yang dapat mencatat pembelian.",
     };
   }
 
@@ -356,6 +357,9 @@ export async function createPurchaseAction(
     revalidatePath("/admin/inventory");
     revalidatePath("/admin/products");
     revalidatePath("/admin");
+    revalidatePath("/finance/purchases");
+    revalidatePath("/finance/inventory");
+    revalidatePath("/finance/products");
     revalidatePath("/finance");
     revalidatePath("/staff");
 
@@ -379,6 +383,223 @@ export async function createPurchaseAction(
     return {
       ok: false,
       error: "Gagal mencatat pembelian. Coba lagi beberapa saat.",
+    };
+  }
+}
+
+const updatePurchaseSchema = z.object({
+  purchaseId: z.string().regex(UUID_PATTERN, "ID pembelian tidak valid."),
+  supplier: z
+    .string({ error: "Nama supplier wajib diisi." })
+    .trim()
+    .min(2, "Nama supplier minimal 2 karakter.")
+    .max(120, "Nama supplier maksimal 120 karakter."),
+  invoiceNumber: z
+    .string()
+    .trim()
+    .max(60, "Nomor nota/faktur maksimal 60 karakter.")
+    .transform((value) => value || null),
+  note: z.string().trim().max(300, "Catatan maksimal 300 karakter."),
+});
+
+export async function updatePurchaseAction(
+  input: UpdatePurchaseInput,
+): Promise<PurchaseActionResult> {
+  const actor = await getCurrentUser();
+  if (!actor || (actor.role !== "admin" && actor.role !== "finance")) {
+    return {
+      ok: false,
+      error: "Akses ditolak. Hanya Admin atau Finance yang dapat mengubah pembelian.",
+    };
+  }
+
+  const parsed = updatePurchaseSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Periksa kembali data pembelian.",
+      fieldErrors: fieldErrorsFromZod(parsed.error),
+    };
+  }
+
+  const data = parsed.data;
+  const [updated] = await db
+    .update(purchases)
+    .set({
+      supplier: data.supplier,
+      invoiceNumber: data.invoiceNumber,
+      note: data.note,
+    })
+    .where(eq(purchases.id, data.purchaseId))
+    .returning({
+      id: purchases.id,
+      purchaseNumber: purchases.purchaseNumber,
+    });
+
+  if (!updated) {
+    return { ok: false, error: "Transaksi pembelian tidak ditemukan." };
+  }
+
+  await recordAuditLog({
+    userId: actor.id,
+    userName: actor.name,
+    userRole: actor.role,
+    action: "purchase.update",
+    entityType: "purchase",
+    entityId: updated.id,
+    description: `Memperbarui info pembelian ${updated.purchaseNumber} (supplier: ${data.supplier}).`,
+    metadata: {
+      purchaseNumber: updated.purchaseNumber,
+      supplier: data.supplier,
+      invoiceNumber: data.invoiceNumber,
+    },
+  });
+
+  revalidatePath("/admin/purchases");
+  revalidatePath("/finance/purchases");
+  revalidatePath("/admin/products");
+  revalidatePath("/finance/products");
+
+  return {
+    ok: true,
+    message: `Pembelian ${updated.purchaseNumber} berhasil diperbarui.`,
+  };
+}
+
+export async function deletePurchaseAction(input: {
+  purchaseId: string;
+}): Promise<PurchaseActionResult> {
+  const actor = await getCurrentUser();
+  if (!actor || (actor.role !== "admin" && actor.role !== "finance")) {
+    return {
+      ok: false,
+      error: "Akses ditolak. Hanya Admin atau Finance yang dapat menghapus pembelian.",
+    };
+  }
+
+  if (!UUID_PATTERN.test(input.purchaseId)) {
+    return { ok: false, error: "ID pembelian tidak valid." };
+  }
+
+  try {
+    const outcome = await db.transaction(async (tx) => {
+      const [purchase] = await tx
+        .select({
+          id: purchases.id,
+          purchaseNumber: purchases.purchaseNumber,
+          propertyId: purchases.propertyId,
+          supplier: purchases.supplier,
+          totalAmount: purchases.totalAmount,
+        })
+        .from(purchases)
+        .where(eq(purchases.id, input.purchaseId))
+        .for("update");
+
+      if (!purchase) {
+        throw new PurchaseRollbackError("Transaksi pembelian tidak ditemukan.");
+      }
+
+      const items = await tx
+        .select({
+          productId: purchaseItems.productId,
+          productName: purchaseItems.productName,
+          qty: purchaseItems.qty,
+          avgBefore: purchaseItems.avgBefore,
+        })
+        .from(purchaseItems)
+        .where(eq(purchaseItems.purchaseId, purchase.id));
+
+      for (const item of items) {
+        if (!item.productId) continue;
+
+        const [product] = await tx
+          .select({
+            id: products.id,
+            propertyId: products.propertyId,
+            name: products.name,
+            stock: products.stock,
+          })
+          .from(products)
+          .where(eq(products.id, item.productId))
+          .for("update");
+
+        if (!product) continue;
+
+        if (product.stock < item.qty) {
+          throw new PurchaseRollbackError(
+            `Stok ${product.name} saat ini (${product.stock}) lebih kecil dari jumlah pembelian (${item.qty}) sehingga tidak dapat dibatalkan/dihapus.`,
+          );
+        }
+
+        const stockBefore = product.stock;
+        const stockAfter = stockBefore - item.qty;
+
+        await tx
+          .update(products)
+          .set({
+            stock: stockAfter,
+            costPrice: item.avgBefore,
+            price: item.avgBefore,
+          })
+          .where(eq(products.id, product.id));
+
+        await tx.insert(stockMovements).values({
+          propertyId: product.propertyId,
+          productId: product.id,
+          type: "Stock Out",
+          quantity: -item.qty,
+          stockBefore,
+          stockAfter,
+          referenceType: "purchase_delete",
+          referenceId: purchase.id,
+          referenceNumber: purchase.purchaseNumber,
+          note: `Hapus pembelian ${purchase.purchaseNumber} (${purchase.supplier}) · Stok & AVG dikembalikan`,
+          performedById: actor.id,
+        });
+      }
+
+      await tx.delete(purchases).where(eq(purchases.id, purchase.id));
+
+      return purchase;
+    });
+
+    await recordAuditLog({
+      userId: actor.id,
+      userName: actor.name,
+      userRole: actor.role,
+      action: "purchase.delete",
+      entityType: "purchase",
+      entityId: outcome.id,
+      description: `Menghapus pembelian ${outcome.purchaseNumber} (${outcome.supplier}) dan memulihkan stok produk.`,
+      metadata: {
+        purchaseNumber: outcome.purchaseNumber,
+        supplier: outcome.supplier,
+        totalAmount: outcome.totalAmount,
+      },
+    });
+
+    revalidatePath("/admin/purchases");
+    revalidatePath("/finance/purchases");
+    revalidatePath("/admin/inventory");
+    revalidatePath("/finance/inventory");
+    revalidatePath("/admin/products");
+    revalidatePath("/finance/products");
+    revalidatePath("/admin");
+    revalidatePath("/finance");
+    revalidatePath("/staff");
+
+    return {
+      ok: true,
+      message: `Pembelian ${outcome.purchaseNumber} berhasil dihapus dan stok dipulihkan.`,
+    };
+  } catch (error) {
+    if (error instanceof PurchaseRollbackError) {
+      return { ok: false, error: error.message };
+    }
+    console.error("[purchases] delete error:", error);
+    return {
+      ok: false,
+      error: "Gagal menghapus pembelian. Coba lagi beberapa saat.",
     };
   }
 }

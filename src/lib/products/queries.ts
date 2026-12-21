@@ -10,7 +10,7 @@ import {
   purchaseItems,
   purchases,
 } from "@/db/schema";
-import { requireRole } from "@/lib/auth/dal";
+import { requireRoles } from "@/lib/auth/dal";
 import type { SessionUser } from "@/lib/auth/types";
 import type { PropertyOption } from "@/lib/users/types";
 import type {
@@ -80,7 +80,7 @@ export async function getStaffCatalog(user: SessionUser): Promise<{
 
 /** Semua produk untuk halaman manajemen katalog (khusus Admin). */
 export async function getManagedProducts(): Promise<ManagedProduct[]> {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
 
   const rows = await db
     .select({
@@ -124,7 +124,7 @@ export async function getManagedProducts(): Promise<ManagedProduct[]> {
 
 /** Semua kategori beserta jumlah produk yang memakainya (khusus Admin). */
 export async function getManagedCategories(): Promise<ManagedCategory[]> {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
 
   return db
     .select({
@@ -143,7 +143,7 @@ export async function getManagedCategories(): Promise<ManagedCategory[]> {
 
 /** Pilihan property untuk form produk (khusus Admin). */
 export async function getProductPropertyOptions(): Promise<PropertyOption[]> {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
 
   return db
     .select({
@@ -160,7 +160,7 @@ export async function getProductPropertyOptions(): Promise<PropertyOption[]> {
 export async function getProductPurchaseHistory(): Promise<
   Record<string, ProductPurchaseHistoryItem[]>
 > {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
 
   const rows = await db
     .select({

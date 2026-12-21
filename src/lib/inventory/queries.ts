@@ -9,7 +9,7 @@ import {
   stockMovements,
   users,
 } from "@/db/schema";
-import { requireRole } from "@/lib/auth/dal";
+import { requireRole, requireRoles } from "@/lib/auth/dal";
 import type {
   InventoryOverview,
   InventoryProductOption,
@@ -150,9 +150,9 @@ async function loadInventoryOverview(
   };
 }
 
-/** Data lengkap halaman Persediaan (khusus Admin). */
+/** Data lengkap halaman Persediaan (Admin & Finance). */
 export async function getInventoryPageData(): Promise<InventoryOverview> {
-  await requireRole("admin");
+  await requireRoles(["admin", "finance"]);
   return loadInventoryOverview(200);
 }
 

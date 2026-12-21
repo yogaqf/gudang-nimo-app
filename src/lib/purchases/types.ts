@@ -57,6 +57,13 @@ export interface CreatePurchaseInput {
   items: CreatePurchaseItemInput[];
 }
 
+export interface UpdatePurchaseInput {
+  purchaseId: string;
+  supplier: string;
+  invoiceNumber: string;
+  note: string;
+}
+
 export type PurchaseFieldErrors = Record<string, string>;
 
 export type PurchaseActionResult<T = undefined> =
