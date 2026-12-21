@@ -1,0 +1,37 @@
+﻿
+> gudang-nimo-app@0.1.0 db:seed
+> tsx src/db/seed.ts
+
+Mengosongkan tabelΓÇª
+node.exe : (node:19636) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as 
+aliases for 'verify-full'.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:19636) Wa... 'verify-full'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+In the next major version (pg-connection-string v3.0.0 and pg v9.0.0), these modes will adopt standard libpq 
+semantics, which have weaker security guarantees.
+
+To prepare for this change:
+- If you want the current behavior, explicitly use 'sslmode=verify-full'
+- If you want libpq compatibility now, use 'uselibpqcompat=true&sslmode=require'
+
+See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Seed selesai:
+  properties      : 3
+  categories      : 5
+  products        : 48
+  users           : 7
+  store requests  : 9
+  borrowings      : 4
+  stock movements : 6
+  notifications   : 9
+
+Akun utama (password di-hash scrypt di database):
+  admin / admin123     ΓåÆ Admin / Storekeeper
+  finance / finance123 ΓåÆ Finance
+  staff / staff123     ΓåÆ Staff (Housekeeping, Nimo Resort Ubud)
+  made, agus, putu, kadek / staff123 ΓåÆ Staff property lain

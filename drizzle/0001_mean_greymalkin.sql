@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD COLUMN "cost_price" integer DEFAULT 0 NOT NULL;

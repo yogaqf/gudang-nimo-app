@@ -1,0 +1,63 @@
+export function formatIDR(value: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat("id-ID").format(value);
+}
+
+export function formatCompactIDR(value: number): string {
+  if (value >= 1_000_000_000) {
+    return `Rp ${formatDecimal(value / 1_000_000_000)} M`;
+  }
+  if (value >= 1_000_000) {
+    return `Rp ${formatDecimal(value / 1_000_000)} jt`;
+  }
+  if (value >= 1_000) {
+    return `Rp ${formatDecimal(value / 1_000)} rb`;
+  }
+  return formatIDR(value);
+}
+
+function formatDecimal(value: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+export function formatDateLong(date: Date): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+export function formatDateShort(date: Date): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+export function formatDateTimeShort(date: Date): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function buildSrNumber(date: Date, departmentCode: string, sequence: number): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `SR-${departmentCode}-${year}${month}${day}-${String(sequence).padStart(3, "0")}`;
+}
