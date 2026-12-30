@@ -85,6 +85,11 @@ Password di database disimpan sebagai hash **scrypt** (bukan plain text), dan lo
   - `src/app/manifest.ts` (nama, ikon 192/512/maskable, tema, mode `standalone`) dan ikon PNG di `public/icons/` (192, 512, maskable 512, apple-touch-icon 180).
   - Service worker `public/sw.js` (terdaftar otomatis hanya di production): navigasi memakai strategi **network-first** dan menampilkan halaman statis `/offline` bila jaringan gagal; aset publik (`/_next/static`, `/icons/`, manifest, favicon) memakai **cache-first**; **HTML, RSC payload, Server Action, dan `/api/` tidak pernah di-cache** agar data per pengguna/role tidak bocor lewat cache.
   - Indikator offline global (banner di atas halaman) dan toast saat koneksi kembali; halaman `/offline` memiliki tombol "Coba lagi" yang memuat ulang saat perangkat kembali online.
+- **Aplikasi Android (APK TWA)**
+  - Dibangun dengan Bubblewrap sebagai Trusted Web Activity dari proyek `../gudang-nimo-twa` (di luar repo ini): package `com.gudangnimo.app`, nama "Gudang Nimo", versi `1.0.0` (versionCode 1), `minSdk 24`, `targetSdk 36`; APK & AAB dihasilkan di folder tersebut.
+  - APK siap pasang tersedia di `public/downloads/gudang-nimo-1.0.0.apk` dan dapat diunduh dari `/downloads/gudang-nimo-1.0.0.apk` untuk dipasang di Android (izinkan "Instal aplikasi dari sumber tidak dikenal").
+  - Verifikasi domain agar tampil full-screen tanpa address bar: `public/.well-known/assetlinks.json` berisi package name + SHA-256 fingerprint keystore penandatangan (`../gudang-nimo-twa/android.keystore`, alias `android`). Jika keystore diganti, perbarui fingerprint lalu rilis ulang APK.
+  - Untuk merilis versi baru: naikkan `appVersionCode`/`appVersionName` di `twa-manifest.json`, jalankan `bubblewrap build --skipPwaValidation` di folder `gudang-nimo-twa`, lalu salin `app-release-signed.apk` ke `public/downloads/`.
 - **Hardening & Deployment**
   - `next.config.ts`: `poweredByHeader: false`, header keamanan global (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, CSP `frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, serta HSTS di production) dan header khusus `/sw.js` (`Cache-Control: no-cache, no-store, must-revalidate`, `Service-Worker-Allowed: /`).
   - Halaman `/offline`, `not-found.tsx` (404), `error.tsx` (error boundary per halaman dengan tombol coba lagi), dan `global-error.tsx` (fallback mandiri).
@@ -112,6 +117,8 @@ drizzle/
 public/
   sw.js                  Service worker (network-first navigasi, cache aset publik, tanpa cache HTML/RSC/API)
   icons/                 Ikon PWA (192, 512, maskable-512, apple-touch-icon)
+  .well-known/assetlinks.json  Verifikasi domain TWA Android (package + fingerprint keystore)
+  downloads/             APK Android siap pasang (gudang-nimo-1.0.0.apk)
 src/
   proxy.ts               Redirect optimistis ke /login bila cookie sesi tidak ada
   db/
@@ -237,7 +244,9 @@ npm run db:studio    # buka Drizzle Studio
    - `GET /manifest.webmanifest` valid dan ikon `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/icon-maskable-512.png` dapat diakses.
    - `GET /sw.js` memuat `Cache-Control: no-cache, no-store, must-revalidate`.
    - DevTools → Application → Service Workers terdaftar di production; coba mode offline untuk melihat halaman `/offline` dan banner offline.
+   - `GET /.well-known/assetlinks.json` → `200` JSON valid (cek juga di Google Digital Asset Links API) dan `GET /downloads/gudang-nimo-1.0.0.apk` dapat diunduh; setelah pasang di Android, buka aplikasi dan pastikan tidak ada address bar (domain terverifikasi).
 6. **Monitoring**: arahkan uptime probe ke `/api/health`; log server error dipantau (error boundary menampilkan kode referensi `digest`).
+7. **Keystore Android**: simpan `../gudang-nimo-twa/android.keystore` beserta `keystore-password.txt` di tempat aman (jangan di-commit/dibagikan). Keystore yang hilang berarti APK update dengan package yang sama tidak bisa ditandatangani ulang.
 
 ## Rencana Berikutnya
 
