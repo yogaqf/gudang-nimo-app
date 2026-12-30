@@ -99,13 +99,19 @@ export function Catalog() {
       const inCart = qtyByProduct.get(product.id) ?? 0;
       if (inCart >= product.stock) {
         toast.warning("Mencapai batas stok", {
+          id: "cart-add",
           description: `Stok ${product.name} tersisa ${formatNumber(product.stock)} ${product.unit}.`,
+          duration: 6000,
         });
         return;
       }
       addItem(product);
+      // Satu toast yang sama diperbarui saat menambah produk beruntun,
+      // dengan durasi lebih lama agar sempat dibaca.
       toast.success(`${product.name} ditambahkan`, {
+        id: "cart-add",
         description: `${formatIDR(product.price)} / ${product.unit} · ${inCart + 1} di keranjang`,
+        duration: 6000,
       });
     },
     [qtyByProduct, addItem],
