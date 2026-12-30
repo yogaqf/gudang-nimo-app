@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { StatSummary } from "@/components/ui/stat-summary";
 import { buildSrWhatsAppUrl, formatIDR } from "@/lib/format";
 import { SR_STATUS_CLASS } from "@/lib/status";
 import type { StoreRequestView } from "@/lib/store-requests/types";
@@ -122,9 +123,9 @@ export function RequestsList({
   }, [requests, filter]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
+        <div className="space-y-1 sm:space-y-1.5">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {role === "staff"
               ? "Staff Departemen"
@@ -147,45 +148,30 @@ export function RequestsList({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-              <ClipboardList className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Total pengajuan</p>
-              <p className="text-xl font-semibold tabular-nums">
-                {requests.length}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-              <Clock className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Menunggu approval</p>
-              <p className="text-xl font-semibold tabular-nums">{waitingCount}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-              <Package className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Selesai</p>
-              <p className="text-xl font-semibold tabular-nums">
-                {completedCount}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatSummary
+        stats={[
+          {
+            label: "Total pengajuan",
+            value: requests.length,
+            icon: ClipboardList,
+            iconClass: "bg-muted text-muted-foreground",
+          },
+          {
+            label: "Menunggu approval",
+            value: waitingCount,
+            icon: Clock,
+            iconClass:
+              "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+          },
+          {
+            label: "Selesai",
+            value: completedCount,
+            icon: Package,
+            iconClass:
+              "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+          },
+        ]}
+      />
 
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {FILTERS.map((item) => {

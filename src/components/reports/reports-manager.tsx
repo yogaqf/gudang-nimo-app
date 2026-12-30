@@ -40,6 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StatSummary } from "@/components/ui/stat-summary";
 import {
   Table,
   TableBody,
@@ -151,59 +152,114 @@ function ReportTableView({
     );
   }
 
+  const [firstColumn, ...restColumns] = table.columns;
+
   return (
-    <Table>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          {table.columns.map((column) => (
-            <TableHead
-              key={column.key}
-              className={cn(
-                "h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase",
-                alignClass(column.align),
-              )}
-            >
-              {column.label}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+    <>
+      {/* Tampilan mobile: daftar kartu ringkas tanpa scroll horizontal */}
+      <div className="divide-y md:hidden">
         {table.rows.map((row, rowIndex) => (
-          <TableRow key={rowIndex}>
-            {table.columns.map((column, columnIndex) => (
-              <TableCell
-                key={column.key}
-                className={cn(
-                  "py-2.5 text-sm",
-                  columnIndex === 0 && "font-medium",
-                  alignClass(column.align),
-                )}
-              >
-                {formatReportCellValue(column, row[column.key] ?? null)}
-              </TableCell>
-            ))}
-          </TableRow>
+          <div key={rowIndex} className="space-y-2 px-4 py-3">
+            <p className="text-sm font-medium">
+              {formatReportCellValue(firstColumn, row[firstColumn.key] ?? null)}
+            </p>
+            {restColumns.length > 0 && (
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                {restColumns.map((column) => (
+                  <div key={column.key} className="min-w-0">
+                    <dt className="text-[10px] tracking-wide text-muted-foreground uppercase">
+                      {column.label}
+                    </dt>
+                    <dd
+                      className={cn(
+                        "font-medium break-words",
+                        column.align === "right" && "tabular-nums",
+                      )}
+                    >
+                      {formatReportCellValue(column, row[column.key] ?? null)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
         ))}
-      </TableBody>
-      {table.footer && (
-        <TableFooter>
-          <TableRow className="hover:bg-transparent">
-            {table.columns.map((column, columnIndex) => (
-              <TableCell
-                key={column.key}
-                className={cn(
-                  "py-2.5 text-sm font-semibold",
-                  alignClass(column.align),
-                )}
-              >
-                {formatReportFooterCell(table, column, columnIndex)}
-              </TableCell>
+        {table.footer && restColumns.length > 0 && (
+          <div className="space-y-2 bg-muted/40 px-4 py-3">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {table.footerLabel ?? "Total"}
+            </p>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+              {restColumns.map((column, index) => (
+                <div key={column.key} className="min-w-0">
+                  <dt className="text-[10px] tracking-wide text-muted-foreground uppercase">
+                    {column.label}
+                  </dt>
+                  <dd className="font-semibold tabular-nums break-words">
+                    {formatReportFooterCell(table, column, index + 1)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto md:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              {table.columns.map((column) => (
+                <TableHead
+                  key={column.key}
+                  className={cn(
+                    "h-10 text-xs font-medium tracking-wide text-muted-foreground uppercase",
+                    alignClass(column.align),
+                  )}
+                >
+                  {column.label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {table.rows.map((row, rowIndex) => (
+              <TableRow key={rowIndex}>
+                {table.columns.map((column, columnIndex) => (
+                  <TableCell
+                    key={column.key}
+                    className={cn(
+                      "py-2.5 text-sm",
+                      columnIndex === 0 && "font-medium",
+                      alignClass(column.align),
+                    )}
+                  >
+                    {formatReportCellValue(column, row[column.key] ?? null)}
+                  </TableCell>
+                ))}
+              </TableRow>
             ))}
-          </TableRow>
-        </TableFooter>
-      )}
-    </Table>
+          </TableBody>
+          {table.footer && (
+            <TableFooter>
+              <TableRow className="hover:bg-transparent">
+                {table.columns.map((column, columnIndex) => (
+                  <TableCell
+                    key={column.key}
+                    className={cn(
+                      "py-2.5 text-sm font-semibold",
+                      alignClass(column.align),
+                    )}
+                  >
+                    {formatReportFooterCell(table, column, columnIndex)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableFooter>
+          )}
+        </Table>
+      </div>
+    </>
   );
 }
 
@@ -350,9 +406,9 @@ export function ReportsManager({
     statusLabelText.charAt(0).toLowerCase() + statusLabelText.slice(1);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
+        <div className="space-y-1 sm:space-y-1.5">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Laporan &amp; Export
           </p>
@@ -363,8 +419,7 @@ export function ReportsManager({
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
             Sepuluh laporan operasional dan keuangan lintas property dengan
-            filter dinamis. Setiap laporan dapat diunduh sebagai Excel (XLSX)
-            atau PDF.
+            filter dinamis, siap diunduh sebagai Excel atau PDF.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -400,8 +455,8 @@ export function ReportsManager({
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <aside className="hidden lg:sticky lg:top-20 lg:block lg:self-start">
           <Card className="gap-0 py-0">
             <CardHeader className="border-b px-4 py-3">
               <CardTitle className="text-sm">Jenis Laporan</CardTitle>
@@ -451,10 +506,35 @@ export function ReportsManager({
 
         <section
           className={cn(
-            "flex min-w-0 flex-col gap-5 transition-opacity",
+            "flex min-w-0 flex-col gap-4 transition-opacity sm:gap-5",
             isPending && "pointer-events-none opacity-60",
           )}
         >
+          <div className="flex flex-col gap-1.5 lg:hidden">
+            <Label
+              htmlFor="report-mobile-select"
+              className="text-xs text-muted-foreground"
+            >
+              Jenis Laporan
+            </Label>
+            <Select
+              value={definition.id}
+              disabled={isPending}
+              onValueChange={selectReport}
+            >
+              <SelectTrigger id="report-mobile-select" className="h-10 w-full">
+                <SelectValue placeholder="Pilih laporan" />
+              </SelectTrigger>
+              <SelectContent>
+                {data.catalog.map((report) => (
+                  <SelectItem key={report.id} value={report.id}>
+                    {report.category} · {report.shortTitle}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{result.category}</Badge>
@@ -704,30 +784,14 @@ export function ReportsManager({
             </CardContent>
           </Card>
 
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
-            {result.kpis.map((kpi) => (
-              <Card key={kpi.label} className="gap-0 py-4">
-                <CardContent className="flex flex-col gap-1 px-4">
-                  <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                    {kpi.label}
-                  </p>
-                  <p
-                    className={cn(
-                      "text-lg leading-tight font-semibold tracking-tight tabular-nums",
-                      KPI_TONE_CLASS[kpi.tone ?? "default"],
-                    )}
-                  >
-                    {kpi.value}
-                  </p>
-                  {kpi.hint && (
-                    <p className="text-[11px] leading-snug text-muted-foreground">
-                      {kpi.hint}
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <StatSummary
+            stats={result.kpis.map((kpi) => ({
+              label: kpi.label,
+              value: kpi.value,
+              hint: kpi.hint,
+              valueClass: KPI_TONE_CLASS[kpi.tone ?? "default"],
+            }))}
+          />
 
           <ReportTableCard
             title="Tabel Laporan"

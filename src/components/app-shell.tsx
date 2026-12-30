@@ -55,7 +55,6 @@ import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -454,7 +453,7 @@ export function AppShell({
           </div>
         </header>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6 lg:p-8">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:gap-6 sm:p-6 lg:p-8">
           {children}
         </div>
       </SidebarInset>
@@ -550,17 +549,6 @@ function AppShellSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-
-      <SidebarFooter>
-        <div className="rounded-lg border border-dashed bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
-          <span className="font-medium text-foreground">
-            Fase 6 · Hardening &amp; PWA
-          </span>
-          <br />
-          Audit trail lengkap dengan filter, dukungan PWA/offline, header
-          keamanan, serta halaman error &amp; health check terkelola.
-        </div>
-      </SidebarFooter>
     </Sidebar>
   );
 }

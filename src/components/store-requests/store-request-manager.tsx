@@ -48,6 +48,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { StatSummary } from "@/components/ui/stat-summary";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTimeShort, formatIDR } from "@/lib/format";
 import { SR_STATUS_CLASS } from "@/lib/status";
@@ -255,9 +256,9 @@ export function StoreRequestManager({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
+        <div className="space-y-1 sm:space-y-1.5">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {mode === "finance" ? "Finance" : "Admin / Storekeeper"}
           </p>
@@ -268,7 +269,7 @@ export function StoreRequestManager({
           </h1>
           <p className="text-sm text-muted-foreground">
             {mode === "finance"
-              ? "Tinjau pengajuan barang antar-property, setujui (stok otomatis berkurang), tolak, atau batalkan SR."
+              ? "Tinjau pengajuan barang antar-property, setujui, tolak, atau batalkan SR."
               : "Siapkan dan serahkan barang untuk Store Request yang sudah disetujui Finance."}
           </p>
         </div>
@@ -287,49 +288,31 @@ export function StoreRequestManager({
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-              <Clock className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Menunggu approval</p>
-              <p className="text-xl font-semibold tabular-nums">
-                {counts.waiting}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
-              <Package className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">
-                Siap / sedang diproses
-              </p>
-              <p className="text-xl font-semibold tabular-nums">
-                {counts.readyOrProcessing}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-              <ClipboardList className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Selesai</p>
-              <p className="text-xl font-semibold tabular-nums">
-                {counts.completed}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatSummary
+        stats={[
+          {
+            label: "Menunggu approval",
+            value: counts.waiting,
+            icon: Clock,
+            iconClass:
+              "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+          },
+          {
+            label: "Siap / diproses",
+            value: counts.readyOrProcessing,
+            icon: Package,
+            iconClass:
+              "bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
+          },
+          {
+            label: "Selesai",
+            value: counts.completed,
+            icon: ClipboardList,
+            iconClass:
+              "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+          },
+        ]}
+      />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-sm">

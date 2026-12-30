@@ -52,6 +52,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { StatSummary } from "@/components/ui/stat-summary";
 import {
   Table,
   TableBody,
@@ -576,9 +577,9 @@ export function BorrowingManager({
   // -------------------------------------------------------------------------
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
+        <div className="space-y-1 sm:space-y-1.5">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {mode === "finance" ? "Finance" : "Admin / Storekeeper"}
           </p>
@@ -589,8 +590,8 @@ export function BorrowingManager({
           </h1>
           <p className="text-sm text-muted-foreground">
             {mode === "finance"
-              ? "Setujui peminjaman antar-property, verifikasi pengembalian barang, dan pantau sisa kewajiban tiap property."
-              : "Catat peminjaman barang antar-property, keluarkan barang setelah disetujui Finance, dan catat pengembalian dari property peminjam."}
+              ? "Setujui peminjaman, verifikasi pengembalian, dan pantau sisa kewajiban."
+              : "Catat peminjaman antar-property, pengeluaran barang, dan pengembaliannya."}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -622,74 +623,42 @@ export function BorrowingManager({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-              <Clock className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Menunggu approval</p>
-              <p className="text-xl font-semibold tabular-nums">
-                {counts.waiting}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                {counts.approved} siap dikeluarkan
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-400">
-              <ArrowLeftRight className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Sedang dipinjam</p>
-              <p className="text-xl font-semibold tabular-nums">
-                {counts.active}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Belum kembali / belum lunas
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400">
-              <Undo2 className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">
-                Menunggu verifikasi
-              </p>
-              <p className="text-xl font-semibold tabular-nums">
-                {counts.pendingVerify}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Pengembalian dari peminjam
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 py-4">
-          <CardContent className="flex items-center gap-3 px-4">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-              <CheckCircle2 className="size-5" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Lunas</p>
-              <p className="text-xl font-semibold tabular-nums">
-                {counts.settled}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Terverifikasi Finance
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatSummary
+        stats={[
+          {
+            label: "Menunggu approval",
+            value: counts.waiting,
+            hint: `${counts.approved} siap dikeluarkan`,
+            icon: Clock,
+            iconClass:
+              "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+          },
+          {
+            label: "Sedang dipinjam",
+            value: counts.active,
+            hint: "Belum kembali / belum lunas",
+            icon: ArrowLeftRight,
+            iconClass:
+              "bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-400",
+          },
+          {
+            label: "Menunggu verifikasi",
+            value: counts.pendingVerify,
+            hint: "Pengembalian dari peminjam",
+            icon: Undo2,
+            iconClass:
+              "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
+          },
+          {
+            label: "Lunas",
+            value: counts.settled,
+            hint: "Terverifikasi Finance",
+            icon: CheckCircle2,
+            iconClass:
+              "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+          },
+        ]}
+      />
 
       <Card className="gap-4">
         <CardHeader>
@@ -716,46 +685,76 @@ export function BorrowingManager({
               Tidak ada kewajiban peminjaman yang belum lunas.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Property Pemberi</TableHead>
-                    <TableHead>Property Peminjam</TableHead>
-                    <TableHead className="text-right">Transaksi Aktif</TableHead>
-                    <TableHead className="text-right">Sisa Unit</TableHead>
-                    <TableHead className="text-right">Nilai Kewajiban</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {debtRows.map((row) => (
-                    <TableRow key={row.key}>
-                      <TableCell className="text-sm">
-                        <span className="font-medium">{row.fromName}</span>
-                        <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
-                          {row.fromCode}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <span className="font-medium">{row.toName}</span>
-                        <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
-                          {row.toCode}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {row.count}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatNumber(row.outstandingUnits)}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums text-orange-700 dark:text-orange-300">
-                        {formatIDR(row.outstandingValue)}
-                      </TableCell>
+            <>
+              <div className="hidden overflow-x-auto md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Property Pemberi</TableHead>
+                      <TableHead>Property Peminjam</TableHead>
+                      <TableHead className="text-right">
+                        Transaksi Aktif
+                      </TableHead>
+                      <TableHead className="text-right">Sisa Unit</TableHead>
+                      <TableHead className="text-right">
+                        Nilai Kewajiban
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {debtRows.map((row) => (
+                      <TableRow key={row.key}>
+                        <TableCell className="text-sm">
+                          <span className="font-medium">{row.fromName}</span>
+                          <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+                            {row.fromCode}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          <span className="font-medium">{row.toName}</span>
+                          <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+                            {row.toCode}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {row.count}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(row.outstandingUnits)}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums text-orange-700 dark:text-orange-300">
+                          {formatIDR(row.outstandingValue)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="divide-y md:hidden">
+                {debtRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">
+                        {row.fromName}
+                        <span className="mx-1 text-muted-foreground">→</span>
+                        {row.toName}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {row.fromCode} → {row.toCode} · {row.count} transaksi ·{" "}
+                        {formatNumber(row.outstandingUnits)} unit
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-sm font-medium tabular-nums text-orange-700 dark:text-orange-300">
+                      {formatIDR(row.outstandingValue)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

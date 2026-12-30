@@ -4,6 +4,8 @@ import { requireRole } from "@/lib/auth/dal";
 import { formatDateShort } from "@/lib/format";
 import { getStaffStoreRequests } from "@/lib/store-requests/queries";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Riwayat Store Request — Gudang Nimo",
 };

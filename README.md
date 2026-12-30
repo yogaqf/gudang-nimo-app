@@ -78,7 +78,7 @@ Password di database disimpan sebagai hash **scrypt** (bukan plain text), dan lo
 - **Audit Trail** (`/admin/audit-trail`, `/finance/audit-trail`)
   - Seluruh aktivitas penting tercatat di tabel `audit_logs` lengkap dengan pengguna, role, kode aksi, entitas & ID, property, deskripsi, metadata JSON, dan waktu: autentikasi (login/logout/gagal/diblokir), manajemen pengguna, produk & kategori, Stock In/Out/Adjustment, Store Request (ajukan/setujui/tolak/batalkan/proses/selesai), peminjaman (ajukan/setujui/tolak/keluarkan/catat kembali/verifikasi), pembelian, property, dan supplier.
   - Kolom `audit_logs.property_id` (FK ke `properties`, `ON DELETE SET NULL`) memungkinkan filter per property; entitas global (supplier/kategori) bernilai kosong dan log peminjaman memakai property pemberi. Migrasi `0007` mengisi ulang `property_id` dari metadata log lama.
-  - Halaman Audit Trail dengan 4 kartu KPI (total aktivitas, aktivitas hari ini, login gagal/diblokir, pengguna unik), tabel berhalaman (25 baris/halaman), dan dialog detail berisi metadata JSON.
+  - Halaman Audit Trail dengan ringkasan 4 KPI (total aktivitas, aktivitas hari ini, login gagal/diblokir, pengguna unik), daftar berhalaman (25 baris/halaman; kartu di mobile, tabel di desktop), dan dialog detail berisi metadata JSON. Filter lanjutan dapat dilipat di mobile.
   - Filter berbasis URL (`q`, `user`, `property`, `category`, `action`, `from`, `to`, `page`): pencarian kata kunci (deskripsi/pengguna/aksi/ID entitas), pengguna, property, jenis tindakan (10 kategori), aksi spesifik yang mengikuti kategori, rentang tanggal, serta preset cepat Hari ini / 7 hari / 30 hari / Semua waktu. Nilai filter tidak valid diabaikan dengan aman.
   - Akses dibatasi di server untuk role Admin/Storekeeper dan Finance; tombol menuju Audit Trail tersedia di dashboard keduanya.
 - **PWA & Dukungan Offline**
@@ -102,8 +102,9 @@ Password di database disimpan sebagai hash **scrypt** (bukan plain text), dan lo
   - **Login** (`/login`) — kartu akun demo untuk mengisi otomatis + form manual, tampil/sembunyikan password; pengguna yang sudah login langsung diarahkan ke halaman role-nya.
   - **Staff Departemen** — `/staff` (katalog database, keranjang, submit SR demo di browser), `/staff/requests`, `/staff/profile` (profil memakai data akun asli dari database, termasuk tombol keluar).
   - **Admin / Storekeeper** — `/admin` menampilkan ringkasan persediaan, antrean Store Request, dan peminjaman aktif dari database; `/admin/reports` menampilkan 10 laporan dengan filter dan export; `/admin/audit-trail` menampilkan jejak audit seluruh aktivitas.
-  - **Finance** — `/finance` menampilkan antrean persetujuan SR, ringkasan property, utang antar-property dari peminjaman aktif, pengembalian yang menunggu verifikasi, dan antrean peminjaman; `/finance/reports` menampilkan 10 laporan keuangan & operasional dengan filter dan export; `/finance/audit-trail` menampilkan jejak audit seluruh property.
-  - Tema terang/gelap, notifikasi (popover lonceng), banner status offline, dan badge footer "Fase 6 · Hardening & PWA" di sidebar.
+  - **Finance** — `/finance` menampilkan antrean persetujuan SR, ringkasan property, utang antar-property dari peminjaman aktif, serta kartu gabungan peminjaman & pengembalian (tombol Setujui/Tolak/Verifikasi langsung di kartu); `/finance/reports` menampilkan 10 laporan keuangan & operasional dengan filter dan export; `/finance/audit-trail` menampilkan jejak audit seluruh property.
+  - **Tampilan mobile** — ringkasan angka digabung dalam satu kartu (`StatSummary`), tabel lebar berubah menjadi daftar kartu di layar kecil, filter laporan memakai dropdown, dan tombol shortcut yang sudah ada di sidebar disembunyikan di mobile.
+  - Tema terang/gelap, notifikasi (popover lonceng), dan banner status offline.
 
 ## Struktur Singkat
 

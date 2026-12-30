@@ -123,33 +123,36 @@ export function Catalog() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-20 md:pb-0">
-      <section className="relative overflow-hidden rounded-2xl border bg-linear-to-br from-primary/[0.04] via-background to-emerald-500/[0.06] p-5 sm:p-6">
+    <div className="flex flex-col gap-4 pb-20 sm:gap-6 md:pb-0">
+      <section className="relative overflow-hidden rounded-2xl border bg-linear-to-br from-primary/[0.04] via-background to-emerald-500/[0.06] p-4 sm:p-6">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-primary/5 blur-2xl"
         />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-2xl space-y-1.5">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <div className="relative flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <div className="max-w-2xl space-y-1 sm:space-y-1.5">
+            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase sm:text-xs">
               {staff.propertyName} · {staff.department}
             </p>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">
               Selamat pagi, {staff.name.split(" ")[0]} 👋
             </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="hidden text-sm leading-relaxed text-muted-foreground sm:block">
               Pilih barang kebutuhan departemenmu, lalu checkout dari keranjang
               untuk membuat Store Request.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="h-7 px-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <Badge variant="secondary" className="h-6 px-2 text-[11px] sm:h-7 sm:px-2.5 sm:text-xs">
               {products.length} produk
             </Badge>
-            <Badge variant="secondary" className="h-7 px-2.5">
+            <Badge variant="secondary" className="h-6 px-2 text-[11px] sm:h-7 sm:px-2.5 sm:text-xs">
               {categories.length} kategori
             </Badge>
-            <Badge variant="outline" className="h-7 bg-background/60 px-2.5">
+            <Badge
+              variant="outline"
+              className="h-6 bg-background/60 px-2 text-[11px] sm:h-7 sm:px-2.5 sm:text-xs"
+            >
               {formatNumber(totalUnits)} unit tersedia
             </Badge>
           </div>
@@ -283,45 +286,37 @@ export function Catalog() {
               </Button>
             </div>
           ) : isBrowsingAll ? (
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-6 sm:gap-8">
               {categories.map((category) => {
                 const categoryProducts =
                   productsByCategory.get(category.id) ?? [];
                 if (categoryProducts.length === 0) return null;
                 return (
                   <section key={category.id} className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={cn(
-                            "flex size-9 items-center justify-center rounded-xl bg-linear-to-br text-lg",
-                            category.gradient,
-                          )}
-                          aria-hidden
-                        >
-                          {category.emoji}
-                        </span>
-                        <div>
-                          <h2 className="text-base font-semibold tracking-tight">
-                            {category.name}
-                          </h2>
-                          <p className="text-xs text-muted-foreground">
-                            {categoryProducts.length} produk
-                          </p>
-                        </div>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setActiveCategory(category.id)}
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={cn(
+                          "flex size-8 items-center justify-center rounded-lg bg-linear-to-br text-base sm:size-9 sm:rounded-xl sm:text-lg",
+                          category.gradient,
+                        )}
+                        aria-hidden
                       >
-                        Lihat semua
-                      </Button>
+                        {category.emoji}
+                      </span>
+                      <div>
+                        <h2 className="text-base font-semibold tracking-tight">
+                          {category.name}
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          {categoryProducts.length} produk
+                        </p>
+                      </div>
                     </div>
                     <ProductGrid
                       products={categoryProducts}
                       qtyByProduct={qtyByProduct}
                       onAdd={handleAdd}
+                      hideCategory
                     />
                   </section>
                 );
@@ -370,10 +365,12 @@ const ProductGrid = memo(function ProductGrid({
   products,
   qtyByProduct,
   onAdd,
+  hideCategory = false,
 }: {
   products: CatalogProduct[];
   qtyByProduct: Map<string, number>;
   onAdd: (product: CatalogProduct) => void;
+  hideCategory?: boolean;
 }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
@@ -449,10 +446,12 @@ const ProductGrid = memo(function ProductGrid({
 
             <div className="flex flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
               <div className="space-y-1">
-                <p className="flex items-center gap-1 truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                  <span aria-hidden>{product.categoryEmoji}</span>
-                  <span className="truncate">{product.categoryName}</span>
-                </p>
+                {!hideCategory && (
+                  <p className="flex items-center gap-1 truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    <span aria-hidden>{product.categoryEmoji}</span>
+                    <span className="truncate">{product.categoryName}</span>
+                  </p>
+                )}
                 <h3 className="line-clamp-2 text-xs leading-snug font-semibold sm:line-clamp-1 sm:text-sm">
                   {product.name}
                 </h3>

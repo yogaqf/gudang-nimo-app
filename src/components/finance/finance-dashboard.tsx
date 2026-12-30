@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { StatSummary } from "@/components/ui/stat-summary";
 import { Textarea } from "@/components/ui/textarea";
 import {
   formatCompactIDR,
@@ -322,38 +323,38 @@ export function FinanceDashboard({
         ? selectedProperty.propertyName
         : `Dari ${scopedPropertySummaries.length} property`,
       icon: Clock,
-      className:
+      iconClass:
         "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
     },
     {
       label: "Total nilai SR",
       value: formatCompactIDR(pendingTotal),
-      hint: `Menunggu persetujuan · ${scopeLabel}`,
+      hint: "Menunggu persetujuan",
       icon: Wallet,
-      className: "bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
+      iconClass: "bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
     },
     {
       label: "Total utang antar-property",
       value: formatCompactIDR(totalOutstandingDebt),
-      hint: `Nilai kewajiban belum lunas · ${scopeLabel}`,
+      hint: "Kewajiban belum lunas",
       icon: HandCoins,
-      className:
+      iconClass:
         "bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-400",
     },
     {
       label: "Pengembalian belum diverifikasi",
       value: pendingReturns,
-      hint: `Menunggu verifikasi Finance · ${scopeLabel}`,
+      hint: "Menunggu verifikasi Finance",
       icon: Undo2,
-      className:
+      iconClass:
         "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
     },
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
+        <div className="space-y-1 sm:space-y-1.5">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Finance · {scopeLabel}
           </p>
@@ -361,13 +362,15 @@ export function FinanceDashboard({
             Dashboard Finance
           </h1>
           <p className="text-sm text-muted-foreground">
-            Tinjau Store Request, setujui peminjaman, verifikasi pengembalian,
-            dan pantau nilai persediaan seluruh property.
+            Tinjau Store Request, peminjaman, dan pengembalian barang.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Select value={propertyScope} onValueChange={setPropertyScope}>
-            <SelectTrigger className="w-48" aria-label="Filter property">
+            <SelectTrigger
+              className="w-full sm:w-48"
+              aria-label="Filter property"
+            >
               <SelectValue placeholder="Semua property" />
             </SelectTrigger>
             <SelectContent>
@@ -379,54 +382,32 @@ export function FinanceDashboard({
               ))}
             </SelectContent>
           </Select>
-          <Button variant="outline" asChild>
-            <Link href="/finance/store-requests">
-              Semua SR
-              <ArrowUpRight />
-            </Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/finance/reports">
-              <FileBarChart />
-              Lihat Laporan
-            </Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/finance/audit-trail">
-              <ScrollText />
-              Audit Trail
-            </Link>
-          </Button>
+          <div className="hidden flex-wrap items-center gap-2 sm:flex">
+            <Button variant="outline" asChild>
+              <Link href="/finance/store-requests">
+                Semua SR
+                <ArrowUpRight />
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/finance/reports">
+                <FileBarChart />
+                Lihat Laporan
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/finance/audit-trail">
+                <ScrollText />
+                Audit Trail
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <Card key={stat.label} className="gap-4">
-            <CardHeader>
-              <CardDescription>{stat.label}</CardDescription>
-              <CardTitle className="text-2xl tabular-nums sm:text-3xl">
-                {stat.value}
-              </CardTitle>
-              <CardAction>
-                <div
-                  className={cn(
-                    "flex size-9 items-center justify-center rounded-xl",
-                    stat.className,
-                  )}
-                >
-                  <stat.icon className="size-4" />
-                </div>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-muted-foreground">{stat.hint}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </section>
+      <StatSummary stats={stats} />
 
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-3">
         <Card className="min-w-0 gap-4 xl:col-span-2">
           <CardHeader>
             <CardTitle>Antrean Persetujuan SR</CardTitle>
@@ -441,14 +422,18 @@ export function FinanceDashboard({
           </CardHeader>
           <CardContent className="space-y-3">
             {queue.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center">
-                <div className="flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-                  <CircleCheck className="size-5" />
+              <div className="flex items-center gap-3 rounded-xl border border-dashed px-4 py-4 sm:flex-col sm:justify-center sm:gap-2 sm:px-6 sm:py-12 sm:text-center">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 sm:size-12 dark:bg-emerald-950 dark:text-emerald-400">
+                  <CircleCheck className="size-4 sm:size-5" />
                 </div>
-                <p className="font-medium">Semua SR sudah ditinjau</p>
-                <p className="text-sm text-muted-foreground">
-                  Antrean persetujuan sedang kosong.
-                </p>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium sm:text-base">
+                    Semua SR sudah ditinjau
+                  </p>
+                  <p className="text-xs text-muted-foreground sm:text-sm">
+                    Antrean persetujuan sedang kosong.
+                  </p>
+                </div>
               </div>
             ) : (
               queue.map((request) => (
@@ -556,9 +541,12 @@ export function FinanceDashboard({
               Nilai persediaan, SR menunggu, dan utang antar-property.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3">
             {propertyCards.map((summary) => (
-              <div key={summary.propertyId} className="space-y-2">
+              <div
+                key={summary.propertyId}
+                className="space-y-1.5 border-b pb-3 last:border-b-0 last:pb-0"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
@@ -581,32 +569,26 @@ export function FinanceDashboard({
                     {summary.waitingSr} SR menunggu
                   </Badge>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg bg-muted/60 px-2.5 py-1.5">
-                    <p className="text-muted-foreground">Nilai SR menunggu</p>
-                    <p className="mt-0.5 font-medium tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                  <span className="text-muted-foreground">
+                    Nilai SR{" "}
+                    <span className="font-medium text-foreground tabular-nums">
                       {formatIDR(summary.waitingValue)}
-                    </p>
-                  </div>
-                  <div
-                    className={cn(
-                      "rounded-lg px-2.5 py-1.5",
-                      summary.outstandingDebt > 0
-                        ? "bg-orange-50 dark:bg-orange-950/40"
-                        : "bg-muted/60",
-                    )}
-                  >
-                    <p className="text-muted-foreground">Utang antar-property</p>
-                    <p
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground">
+                    Utang{" "}
+                    <span
                       className={cn(
-                        "mt-0.5 font-medium tabular-nums",
-                        summary.outstandingDebt > 0 &&
-                          "text-orange-700 dark:text-orange-300",
+                        "font-medium tabular-nums",
+                        summary.outstandingDebt > 0
+                          ? "text-orange-700 dark:text-orange-300"
+                          : "text-foreground",
                       )}
                     >
                       {formatIDR(summary.outstandingDebt)}
-                    </p>
-                  </div>
+                    </span>
+                  </span>
                 </div>
               </div>
             ))}
@@ -621,214 +603,146 @@ export function FinanceDashboard({
         </Card>
       </section>
 
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card className="gap-4">
-          <CardHeader>
-            <CardTitle>Peminjaman Antar-Property</CardTitle>
-            <CardDescription>
-              Menunggu persetujuan Finance
-              {waitingBorrowings > 0 ? ` · ${waitingBorrowings} menunggu` : ""}.
-            </CardDescription>
-            <CardAction>
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/finance/borrowing">
-                  Detail
-                  <ArrowUpRight />
-                </Link>
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {scopedBorrowings.length === 0 && (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-4 text-center text-xs text-muted-foreground">
-                <ArrowLeftRight className="size-3.5 shrink-0" />
-                Belum ada transaksi peminjaman.
-              </div>
-            )}
-            {scopedBorrowings.map((borrowing) => {
-              const dispatched =
-                BORROWING_ACTIVE_STATUSES.includes(borrowing.status) ||
-                borrowing.status === "Settled";
-              const remaining = borrowing.remainingUnitCount;
-              const pendingVerify = borrowing.pendingVerifyUnitCount;
-              const waiting = borrowing.status === "Waiting Approval";
-              const firstItem = borrowing.items[0];
-              return (
-                <div
-                  key={borrowing.id}
-                  className="flex flex-col gap-3 rounded-xl border p-3"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs font-medium">
-                        {borrowing.borrowingNumber}
-                      </p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-1 text-sm font-medium">
-                        <span>{borrowing.fromPropertyName}</span>
-                        <ArrowLeftRight className="size-3.5 text-muted-foreground" />
-                        <span>{borrowing.toPropertyName}</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {firstItem?.productName ?? "—"}
-                        {borrowing.itemCount > 1
-                          ? ` +${borrowing.itemCount - 1} produk`
-                          : ""}{" "}
-                        · {borrowing.unitCount} unit ·{" "}
-                        {formatIDR(borrowing.total)}
-                      </p>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={BORROWING_STATUS_CLASS[borrowing.status]}
-                    >
-                      {borrowing.status}
-                    </Badge>
+      <Card className="gap-4">
+        <CardHeader>
+          <CardTitle>Peminjaman &amp; Pengembalian</CardTitle>
+          <CardDescription>
+            Setujui peminjaman dan verifikasi pengembalian barang
+            {waitingBorrowings > 0 ? ` · ${waitingBorrowings} menunggu` : ""}.
+          </CardDescription>
+          <CardAction>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/finance/borrowing">
+                Detail
+                <ArrowUpRight />
+              </Link>
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {scopedBorrowings.length === 0 && (
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-4 text-center text-xs text-muted-foreground">
+              <ArrowLeftRight className="size-3.5 shrink-0" />
+              Belum ada transaksi peminjaman.
+            </div>
+          )}
+          {scopedBorrowings.map((borrowing) => {
+            const dispatched =
+              BORROWING_ACTIVE_STATUSES.includes(borrowing.status) ||
+              borrowing.status === "Settled";
+            const remaining = borrowing.remainingUnitCount;
+            const pendingVerify = borrowing.pendingVerifyUnitCount;
+            const waiting = borrowing.status === "Waiting Approval";
+            const firstItem = borrowing.items[0];
+            return (
+              <div
+                key={borrowing.id}
+                className="flex flex-col gap-3 rounded-xl border p-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-medium">
+                      {borrowing.borrowingNumber}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1 text-sm font-medium">
+                      <span>{borrowing.fromPropertyName}</span>
+                      <ArrowLeftRight className="size-3.5 text-muted-foreground" />
+                      <span>{borrowing.toPropertyName}</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {firstItem?.productName ?? "—"}
+                      {borrowing.itemCount > 1
+                        ? ` +${borrowing.itemCount - 1} produk`
+                        : ""}{" "}
+                      · {borrowing.unitCount} unit ·{" "}
+                      {formatIDR(borrowing.total)}
+                    </p>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "text-xs",
-                        dispatched
-                          ? remaining > 0
-                            ? "text-orange-600 dark:text-orange-400"
-                            : pendingVerify > 0
-                              ? "text-violet-600 dark:text-violet-400"
-                              : "text-emerald-600 dark:text-emerald-400"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {dispatched ? (
-                        remaining > 0 ? (
-                          <>
-                            Sisa kewajiban:{" "}
-                            <span className="font-medium tabular-nums">
-                              {formatNumber(remaining)} unit
-                            </span>
-                          </>
-                        ) : pendingVerify > 0 ? (
-                          <>
-                            <span className="font-medium tabular-nums">
-                              {formatNumber(pendingVerify)} unit
-                            </span>{" "}
-                            menunggu verifikasi Finance
-                          </>
-                        ) : (
-                          "Lunas"
-                        )
-                      ) : borrowing.status === "Rejected" ? (
-                        "Ditolak"
-                      ) : borrowing.status === "Approved" ? (
-                        "Menunggu pengeluaran barang oleh Admin/Storekeeper"
-                      ) : (
-                        "Menunggu persetujuan Finance"
-                      )}
-                    </span>
-                    {waiting ? (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          disabled={isPending}
-                          onClick={() => openBorrowRejectDialog(borrowing)}
-                        >
-                          <X />
-                          Tolak
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          disabled={isPending}
-                          onClick={() => handleApproveBorrowing(borrowing)}
-                        >
-                          <Check />
-                          Setujui
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        <Card className="gap-4">
-          <CardHeader>
-            <CardTitle>Pengembalian Barang</CardTitle>
-            <CardDescription>
-              Verifikasi pengembalian fisik yang sudah dicatat Admin/Storekeeper
-              dari property peminjam.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {scopedBorrowings
-              .filter((borrowing) => borrowing.pendingVerifyUnitCount > 0)
-              .map((borrowing) => {
-                const firstItem = borrowing.items[0];
-                return (
-                  <div
-                    key={borrowing.id}
-                    className="flex flex-col gap-3 rounded-xl border p-3"
+                  <Badge
+                    variant="outline"
+                    className={BORROWING_STATUS_CLASS[borrowing.status]}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-mono text-xs font-medium">
-                          {borrowing.borrowingNumber}
-                        </p>
-                        <p className="mt-0.5 text-sm font-medium">
-                          {firstItem?.productName ?? "—"}
-                          {borrowing.itemCount > 1
-                            ? ` +${borrowing.itemCount - 1} produk`
-                            : ""}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {borrowing.toPropertyName} →{" "}
-                          {borrowing.fromPropertyName} ·{" "}
-                          {formatNumber(borrowing.returnedUnitCount)} dari{" "}
-                          {formatNumber(borrowing.unitCount)} unit dikembalikan
-                        </p>
-                      </div>
-                      <Badge
+                    {borrowing.status}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      "text-xs",
+                      dispatched
+                        ? remaining > 0
+                          ? "text-orange-600 dark:text-orange-400"
+                          : pendingVerify > 0
+                            ? "text-violet-600 dark:text-violet-400"
+                            : "text-emerald-600 dark:text-emerald-400"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {dispatched ? (
+                      remaining > 0 ? (
+                        <>
+                          Sisa kewajiban:{" "}
+                          <span className="font-medium tabular-nums">
+                            {formatNumber(remaining)} unit
+                          </span>
+                        </>
+                      ) : pendingVerify > 0 ? (
+                        <>
+                          <span className="font-medium tabular-nums">
+                            {formatNumber(pendingVerify)} unit
+                          </span>{" "}
+                          menunggu verifikasi Finance
+                        </>
+                      ) : (
+                        "Lunas"
+                      )
+                    ) : borrowing.status === "Rejected" ? (
+                      "Ditolak"
+                    ) : borrowing.status === "Approved" ? (
+                      "Menunggu pengeluaran barang oleh Admin/Storekeeper"
+                    ) : (
+                      "Menunggu persetujuan Finance"
+                    )}
+                  </span>
+                  {waiting ? (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
                         variant="outline"
-                        className={BORROWING_STATUS_CLASS[borrowing.status]}
+                        size="xs"
+                        disabled={isPending}
+                        onClick={() => openBorrowRejectDialog(borrowing)}
                       >
-                        {borrowing.status}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        <span className="font-medium text-violet-700 dark:text-violet-300 tabular-nums">
-                          {formatNumber(borrowing.pendingVerifyUnitCount)} unit
-                        </span>{" "}
-                        menunggu verifikasi Finance
-                        {borrowing.remainingUnitCount > 0
-                          ? ` · sisa kewajiban ${formatNumber(borrowing.remainingUnitCount)} unit`
-                          : ""}
-                        .
-                      </span>
+                        <X />
+                        Tolak
+                      </Button>
                       <Button
                         type="button"
                         size="xs"
                         disabled={isPending}
-                        onClick={() => verifyReturn(borrowing)}
+                        onClick={() => handleApproveBorrowing(borrowing)}
                       >
-                        <CircleCheck />
-                        Verifikasi
+                        <Check />
+                        Setujui
                       </Button>
                     </div>
-                  </div>
-                );
-              })}
-            {pendingReturns === 0 && (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3 text-center text-xs text-muted-foreground">
-                <CircleCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                Tidak ada pengembalian yang menunggu verifikasi saat ini.
+                  ) : pendingVerify > 0 ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      disabled={isPending}
+                      onClick={() => verifyReturn(borrowing)}
+                    >
+                      <CircleCheck />
+                      Verifikasi
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </section>
+            );
+          })}
+        </CardContent>
+      </Card>
 
       <Dialog
         open={Boolean(dialogRequest)}

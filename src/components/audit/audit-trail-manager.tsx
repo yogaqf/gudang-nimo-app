@@ -7,6 +7,7 @@ import {
   Building2,
   Boxes,
   CalendarClock,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -19,6 +20,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Truck,
   Users,
   type LucideIcon,
@@ -28,7 +30,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -59,6 +60,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { StatSummary } from "@/components/ui/stat-summary";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import {
   AUDIT_ACTIONS,
@@ -168,6 +170,7 @@ export function AuditTrailManager({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [selectedRow, setSelectedRow] = useState<AuditLogItem | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const { filters, options, rows, kpis, pagination } = data;
   const basePath =
@@ -218,6 +221,14 @@ export function AuditTrailManager({
     ? getAuditActionInfo(selectedRow.action)
     : null;
   const activeFilterCount = hasActiveFilters(filters);
+  const activeAdvancedCount = [
+    filters.user,
+    filters.property,
+    filters.category,
+    filters.action,
+    filters.from,
+    filters.to,
+  ].filter(Boolean).length;
 
   function navigate(next: AuditFilterValues) {
     const query = buildQuery(next);
@@ -263,21 +274,23 @@ export function AuditTrailManager({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <Card className="gap-0 py-0">
         <CardHeader className="border-b px-4 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <CardTitle className="text-base">Filter Aktivitas</CardTitle>
-              <CardDescription className="text-xs leading-relaxed">
+              <CardDescription className="hidden text-xs leading-relaxed sm:block">
                 Saring berdasarkan pengguna, property, jenis tindakan, aksi
-                spesifik, kata kunci, dan rentang tanggal. Filter tersimpan di
-                URL sehingga dapat di-refresh atau dibagikan.
+                spesifik, kata kunci, dan rentang tanggal.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
               {activeFilterCount && (
-                <Badge variant="secondary" className="tabular-nums">
+                <Badge
+                  variant="secondary"
+                  className="hidden tabular-nums sm:inline-flex"
+                >
                   {[
                     filters.q,
                     filters.user,
@@ -345,6 +358,37 @@ export function AuditTrailManager({
               </div>
             </form>
 
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 justify-between sm:col-span-2 lg:hidden"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced((open) => !open)}
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="size-4" />
+                Filter lainnya
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                {activeAdvancedCount > 0
+                  ? `${activeAdvancedCount} aktif`
+                  : "Pengguna, tanggal, dll."}
+                <ChevronDown
+                  className={cn(
+                    "size-4 transition-transform",
+                    showAdvanced && "rotate-180",
+                  )}
+                />
+              </span>
+            </Button>
+
+            <div
+              className={cn(
+                "grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-4",
+                !showAdvanced && "hidden lg:grid",
+              )}
+            >
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label
                 htmlFor="audit-user"
@@ -501,6 +545,7 @@ export function AuditTrailManager({
                 className="h-9"
               />
             </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -534,36 +579,16 @@ export function AuditTrailManager({
         </CardContent>
       </Card>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi) => {
-          const Icon = AUDIT_ICONS[kpi.icon];
-          return (
-            <Card key={kpi.label} className="gap-4">
-              <CardHeader>
-                <CardDescription>{kpi.label}</CardDescription>
-                <CardTitle
-                  className={cn(
-                    "text-3xl tabular-nums",
-                    TONE_TEXT_CLASS[kpi.tone],
-                  )}
-                >
-                  {kpi.value}
-                </CardTitle>
-                <CardAction>
-                  <div className="flex size-9 items-center justify-center rounded-xl bg-muted">
-                    <Icon
-                      className={cn("size-4", TONE_TEXT_CLASS[kpi.tone])}
-                    />
-                  </div>
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-muted-foreground">{kpi.hint}</p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </section>
+      <StatSummary
+        stats={kpis.map((kpi) => ({
+          label: kpi.label,
+          value: kpi.value,
+          hint: kpi.hint,
+          icon: AUDIT_ICONS[kpi.icon],
+          iconClass: cn("bg-muted", TONE_TEXT_CLASS[kpi.tone]),
+          valueClass: TONE_TEXT_CLASS[kpi.tone],
+        }))}
+      />
 
       <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="border-b px-4 py-4">
@@ -612,7 +637,47 @@ export function AuditTrailManager({
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <div className="divide-y md:hidden">
+              {rows.map((row) => {
+                const info = getAuditActionInfo(row.action);
+                const ActionIcon = AUDIT_ICONS[info.category.icon];
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => setSelectedRow(row)}
+                    className="flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "gap-1",
+                          TONE_BADGE_CLASS[info.category.tone],
+                        )}
+                      >
+                        <ActionIcon className="size-3" />
+                        {info.label}
+                      </Badge>
+                      <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                        {formatDateTimeShort(new Date(row.createdAt))}
+                      </span>
+                    </div>
+                    <p className="line-clamp-2 text-sm leading-relaxed">
+                      {row.description}
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {row.userName} ·{" "}
+                      {row.userRole ? ROLE_LABEL[row.userRole] : "Sistem"}
+                      {row.propertyName ? ` · ${row.propertyName}` : ""}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -729,6 +794,7 @@ export function AuditTrailManager({
                 </TableBody>
               </Table>
             </div>
+            </>
           )}
         </CardContent>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">

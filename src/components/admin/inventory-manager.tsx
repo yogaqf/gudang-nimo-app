@@ -46,6 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StatSummary } from "@/components/ui/stat-summary";
 import {
   Table,
   TableBody,
@@ -433,13 +434,13 @@ export function InventoryManager({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <p className="hidden text-xs text-muted-foreground sm:block">
           Filter riwayat mutasi stok berdasarkan property:
         </p>
         <Select value={propertyFilter} onValueChange={setPropertyFilter}>
           <SelectTrigger
-            className="h-9 w-full text-xs sm:w-[220px]"
+            className="h-10 w-full text-xs sm:h-9 sm:w-[220px]"
             aria-label="Filter property"
           >
             <SelectValue placeholder="Semua property" />
@@ -455,31 +456,7 @@ export function InventoryManager({
         </Select>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {statCards.map((stat) => (
-          <Card key={stat.label} className="gap-0 py-4">
-            <CardContent className="flex items-start justify-between gap-2 px-4">
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">{stat.label}</p>
-                <p className="mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums">
-                  {stat.value}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                  {stat.hint}
-                </p>
-              </div>
-              <span
-                className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-xl",
-                  stat.iconClass,
-                )}
-              >
-                <stat.icon className="size-4" />
-              </span>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <StatSummary stats={statCards} />
 
       {/* Peringatan stok minimum */}
       {lowStockProducts.length === 0 ? (
@@ -693,7 +670,87 @@ export function InventoryManager({
         </CardHeader>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {filteredMovements.length === 0 ? (
+            <div className="px-4 py-10 text-center text-sm text-muted-foreground md:hidden">
+              {movements.length === 0
+                ? "Belum ada pergerakan stok. Catat Stock In pertama untuk mulai mengisi riwayat."
+                : "Tidak ada pergerakan stok yang cocok dengan pencarian atau filter."}
+            </div>
+          ) : (
+            <div className="divide-y md:hidden">
+              {filteredMovements.map((movement) => (
+                <div key={movement.id} className="space-y-2 px-4 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <ProductThumb
+                        imageUrl={movement.productImageUrl}
+                        emoji={movement.productEmoji}
+                        gradient="from-muted via-muted to-background"
+                        alt={movement.productName}
+                        className="size-9"
+                        emojiClassName="text-base"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {movement.productName}
+                        </p>
+                        <p className="truncate font-mono text-[11px] text-muted-foreground">
+                          {movement.productSku} · {movement.propertyCode}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={cn(
+                          "text-sm font-semibold tabular-nums",
+                          movement.quantity > 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-red-600 dark:text-red-400",
+                        )}
+                      >
+                        {formatSignedQuantity(movement.quantity)}{" "}
+                        <span className="text-[11px] font-normal text-muted-foreground">
+                          {movement.productUnit}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground tabular-nums">
+                        {formatNumber(movement.stockBefore)}
+                        <ArrowRight className="mx-0.5 inline size-3" />
+                        {formatNumber(movement.stockAfter)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "h-5 px-1.5 text-[10px]",
+                        MOVEMENT_TYPE_CLASS[movement.type],
+                      )}
+                    >
+                      {movement.type}
+                    </Badge>
+                    <span>
+                      {formatDateTimeShort(new Date(movement.createdAt))}
+                    </span>
+                    <span>· {movement.performedByName}</span>
+                  </div>
+                  {(movement.note || movement.referenceNumber) && (
+                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                      {movement.note}
+                      {movement.referenceNumber ? (
+                        <span className="ml-1 font-mono text-[10px]">
+                          {movement.referenceNumber}
+                        </span>
+                      ) : null}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="hidden overflow-x-auto md:block">
             <Table className="min-w-[1160px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
