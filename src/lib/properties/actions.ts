@@ -125,6 +125,7 @@ export async function createPropertyAction(
     action: "property.create",
     entityType: "property",
     entityId: created.id,
+    propertyId: created.id,
     description: `Menambahkan property ${data.name} (${data.code}).`,
     metadata: { name: data.name, code: data.code, city: data.city },
   });
@@ -195,6 +196,7 @@ export async function updatePropertyAction(
     action: "property.update",
     entityType: "property",
     entityId: updated.id,
+    propertyId: updated.id,
     description: `Memperbarui property ${data.name} (${data.code}).`,
     metadata: { name: data.name, code: data.code, city: data.city },
   });
@@ -288,6 +290,7 @@ export async function deletePropertyAction(input: {
     action: "property.delete",
     entityType: "property",
     entityId: target.id,
+    propertyId: null,
     description: `Menghapus property ${target.name} (${target.code}).`,
     metadata: { name: target.name, code: target.code },
   });

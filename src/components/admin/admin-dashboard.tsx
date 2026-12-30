@@ -9,10 +9,12 @@ import {
   Boxes,
   CheckCircle2,
   ClipboardCheck,
+  FileBarChart,
   Loader2,
   PackageCheck,
   PackageX,
   Plus,
+  ScrollText,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -48,9 +50,12 @@ import {
   formatIDR,
   formatNumber,
 } from "@/lib/format";
+import {
+  BORROWING_ACTIVE_STATUSES,
+  type BorrowingView,
+} from "@/lib/borrowing/types";
 import { MOVEMENT_TYPE_CLASS } from "@/lib/inventory/style";
 import type { InventoryOverview } from "@/lib/inventory/types";
-import { MOCK_BORROWINGS } from "@/lib/mock-data";
 import { BORROWING_STATUS_CLASS, SR_STATUS_CLASS } from "@/lib/status";
 import {
   completeStoreRequestAction,
@@ -62,9 +67,11 @@ import { cn } from "@/lib/utils";
 export function AdminDashboard({
   inventory,
   requests,
+  borrowings,
 }: {
   inventory: InventoryOverview;
   requests: StoreRequestView[];
+  borrowings: BorrowingView[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -154,13 +161,13 @@ export function AdminDashboard({
   const scopedBorrowings = useMemo(
     () =>
       selectedProperty
-        ? MOCK_BORROWINGS.filter(
+        ? borrowings.filter(
             (borrowing) =>
-              borrowing.fromProperty === selectedProperty.propertyName ||
-              borrowing.toProperty === selectedProperty.propertyName,
+              borrowing.fromPropertyId === selectedProperty.propertyId ||
+              borrowing.toPropertyId === selectedProperty.propertyId,
           )
-        : MOCK_BORROWINGS,
-    [selectedProperty],
+        : borrowings,
+    [borrowings, selectedProperty],
   );
 
   const activeBorrowings = scopedBorrowings.filter(
@@ -218,7 +225,7 @@ export function AdminDashboard({
     {
       label: "Peminjaman aktif",
       value: activeBorrowings.length,
-      hint: `Pratinjau Fase 4 · ${scopeLabel}`,
+      hint: `Belum lunas / belum kembali · ${scopeLabel}`,
       icon: ArrowLeftRight,
       iconClass:
         "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
@@ -258,6 +265,18 @@ export function AdminDashboard({
             <Link href="/admin/inventory">
               <Boxes />
               Persediaan
+            </Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/admin/reports">
+              <FileBarChart />
+              Lihat Laporan
+            </Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/admin/audit-trail">
+              <ScrollText />
+              Audit Trail
             </Link>
           </Button>
           <Button asChild>
@@ -609,8 +628,8 @@ export function AdminDashboard({
           <CardHeader>
             <CardTitle>Peminjaman Antar-Property</CardTitle>
             <CardDescription>
-              Pratinjau Fase 4 · kewajiban barang yang harus dikembalikan dengan
-              jenis dan jumlah yang sama.
+              Peminjaman barang antar-property terbaru dan sisa kewajiban yang
+              harus dikembalikan dengan jenis dan jumlah yang sama.
             </CardDescription>
             <CardAction>
               <Button variant="ghost" size="sm" asChild>
@@ -635,41 +654,72 @@ export function AdminDashboard({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {MOCK_BORROWINGS.map((borrowing) => {
-                    const remaining = borrowing.qty - borrowing.returnedQty;
+                  {scopedBorrowings.length === 0 && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={6}
+                        className="py-8 text-center text-sm text-muted-foreground"
+                      >
+                        Belum ada transaksi peminjaman.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {scopedBorrowings.map((borrowing) => {
+                    const dispatched =
+                      BORROWING_ACTIVE_STATUSES.includes(borrowing.status) ||
+                      borrowing.status === "Settled";
+                    const remaining = borrowing.remainingUnitCount;
+                    const pendingVerify = borrowing.pendingVerifyUnitCount;
+                    const firstItem = borrowing.items[0];
                     return (
                       <TableRow key={borrowing.id}>
                         <TableCell className="font-mono text-xs font-medium whitespace-nowrap">
-                          {borrowing.number}
+                          {borrowing.borrowingNumber}
                         </TableCell>
                         <TableCell className="text-sm">
                           <span className="font-medium">
-                            {borrowing.fromProperty}
+                            {borrowing.fromPropertyName}
                           </span>
                           <span className="mx-1.5 text-muted-foreground">→</span>
                           <span className="text-muted-foreground">
-                            {borrowing.toProperty}
+                            {borrowing.toPropertyName}
                           </span>
                         </TableCell>
                         <TableCell>
-                          <p className="text-sm">{borrowing.productName}</p>
+                          <p className="text-sm">
+                            {firstItem?.productName ?? "—"}
+                            {borrowing.itemCount > 1 && (
+                              <span className="text-xs text-muted-foreground">
+                                {" "}
+                                +{borrowing.itemCount - 1} produk
+                              </span>
+                            )}
+                          </p>
                           <p className="font-mono text-[11px] text-muted-foreground">
-                            {borrowing.sku} · {borrowing.qty} {borrowing.unit}
+                            {firstItem?.sku ?? "-"} · {borrowing.unitCount} unit
                           </p>
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          <span
-                            className={cn(
-                              "font-medium",
-                              remaining > 0
-                                ? "text-orange-600 dark:text-orange-400"
-                                : "text-emerald-600 dark:text-emerald-400",
-                            )}
-                          >
-                            {remaining > 0
-                              ? `${remaining} ${borrowing.unit}`
-                              : "Lunas"}
-                          </span>
+                          {dispatched ? (
+                            <span
+                              className={cn(
+                                "font-medium",
+                                remaining > 0
+                                  ? "text-orange-600 dark:text-orange-400"
+                                  : pendingVerify > 0
+                                    ? "text-violet-600 dark:text-violet-400"
+                                    : "text-emerald-600 dark:text-emerald-400",
+                              )}
+                            >
+                              {remaining > 0
+                                ? `${formatNumber(remaining)} unit`
+                                : pendingVerify > 0
+                                  ? `${formatNumber(pendingVerify)} unit menunggu verifikasi`
+                                  : "Lunas"}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge

@@ -1,25 +1,20 @@
 import type { Metadata } from "next";
-import { FileBarChart } from "lucide-react";
-import { PagePlaceholder } from "@/components/preview/page-placeholder";
+
+import { ReportsManager } from "@/components/reports/reports-manager";
+import { getReportsPageData } from "@/lib/reports/queries";
+
+export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Laporan Finance — Gudang Nimo",
+  title: "Laporan Keuangan & Operasional — Gudang Nimo",
 };
 
-export default function FinanceReportsPage() {
-  return (
-    <PagePlaceholder
-      title="Laporan Keuangan & Operasional"
-      description="Lihat laporan seluruh property, termasuk nilai persediaan, nilai SR, dan utang antar-property."
-      phase="Phase 5 — Dashboard & Reporting"
-      icon={FileBarChart}
-      features={[
-        "Ringkasan nilai persediaan dan nilai SR seluruh property",
-        "Laporan utang antar-property dan pengembalian",
-        "Filter berdasarkan property, departemen, periode, dan status",
-        "Export laporan ke Excel (XLSX) dan PDF",
-      ]}
-      backHref="/finance"
-    />
-  );
+export default async function FinanceReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const data = await getReportsPageData(params);
+  return <ReportsManager data={data} mode="finance" />;
 }

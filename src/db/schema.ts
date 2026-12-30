@@ -371,6 +371,10 @@ export const borrowings = pgTable(
       onDelete: "set null",
     }),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
+    dispatchedById: uuid("dispatched_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
@@ -447,6 +451,9 @@ export const auditLogs = pgTable(
     action: text("action").notNull(),
     entityType: text("entity_type").notNull(),
     entityId: text("entity_id"),
+    propertyId: uuid("property_id").references(() => properties.id, {
+      onDelete: "set null",
+    }),
     description: text("description").notNull(),
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -455,6 +462,7 @@ export const auditLogs = pgTable(
     index("audit_logs_user_idx").on(table.userId),
     index("audit_logs_created_idx").on(table.createdAt),
     index("audit_logs_entity_idx").on(table.entityType, table.entityId),
+    index("audit_logs_property_idx").on(table.propertyId),
   ],
 );
 

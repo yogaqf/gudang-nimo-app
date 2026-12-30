@@ -328,6 +328,7 @@ export async function createProductAction(
       action: "product.create",
       entityType: "product",
       entityId: created.id,
+      propertyId: data.propertyId,
       description: `Menambah produk ${created.name} (${created.sku}) dengan stok awal ${data.initialStock} ${created.unit}.`,
       metadata: {
         propertyId: data.propertyId,
@@ -350,6 +351,7 @@ export async function createProductAction(
         action: "stock.in",
         entityType: "product",
         entityId: created.id,
+        propertyId: data.propertyId,
         description: `Mencatat stok awal ${data.initialStock} ${created.unit} untuk produk baru ${created.name} (${created.sku}).`,
         metadata: {
           productId: created.id,
@@ -469,6 +471,7 @@ export async function updateProductAction(
       action: "product.update",
       entityType: "product",
       entityId: target.id,
+      propertyId: target.propertyId,
       description: `Memperbarui produk ${data.name} (${data.sku}).`,
       metadata: {
         before: {
@@ -535,6 +538,7 @@ export async function setProductActiveAction(
     const [target] = await db
       .select({
         id: products.id,
+        propertyId: products.propertyId,
         name: products.name,
         sku: products.sku,
         unit: products.unit,
@@ -567,6 +571,7 @@ export async function setProductActiveAction(
       action: isActive ? "product.activate" : "product.deactivate",
       entityType: "product",
       entityId: target.id,
+      propertyId: target.propertyId,
       description: isActive
         ? `Mengaktifkan kembali produk ${target.name} (${target.sku}).`
         : `Menonaktifkan produk ${target.name} (${target.sku}); produk disembunyikan dari katalog staff dan form mutasi stok.`,

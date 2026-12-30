@@ -291,6 +291,7 @@ export async function createUserAction(
       action: "user.create",
       entityType: "user",
       entityId: created.id,
+      propertyId: data.propertyId,
       description: `Membuat pengguna ${data.name} (@${data.username}) dengan role ${ROLE_LABEL[data.role]}.`,
       metadata: {
         username: data.username,
@@ -423,6 +424,7 @@ export async function updateUserAction(
       action: "user.update",
       entityType: "user",
       entityId: target.id,
+      propertyId: data.propertyId,
       description: `Memperbarui pengguna ${data.name} (@${data.username}).`,
       metadata: {
         before: {
@@ -474,7 +476,12 @@ export async function resetUserPasswordAction(
 
   try {
     const [target] = await db
-      .select({ id: users.id, name: users.name, username: users.username })
+      .select({
+        id: users.id,
+        name: users.name,
+        username: users.username,
+        propertyId: users.propertyId,
+      })
       .from(users)
       .where(eq(users.id, parsed.data.userId))
       .limit(1);
@@ -501,6 +508,7 @@ export async function resetUserPasswordAction(
       action: "user.reset_password",
       entityType: "user",
       entityId: target.id,
+      propertyId: target.propertyId,
       description: `Mereset password ${target.name} (@${target.username}) dan mencabut semua sesinya.`,
     });
 
@@ -536,6 +544,7 @@ export async function setUserActiveAction(
         username: users.username,
         role: users.role,
         isActive: users.isActive,
+        propertyId: users.propertyId,
       })
       .from(users)
       .where(eq(users.id, userId))
@@ -573,6 +582,7 @@ export async function setUserActiveAction(
       action: isActive ? "user.activate" : "user.deactivate",
       entityType: "user",
       entityId: target.id,
+      propertyId: target.propertyId,
       description: isActive
         ? `Mengaktifkan kembali akun ${target.name} (@${target.username}).`
         : `Menonaktifkan akun ${target.name} (@${target.username}) dan mencabut semua sesinya.`,

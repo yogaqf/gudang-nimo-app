@@ -1,25 +1,15 @@
 import type { Metadata } from "next";
-import { ArrowLeftRight } from "lucide-react";
-import { PagePlaceholder } from "@/components/preview/page-placeholder";
+
+import { BorrowingManager } from "@/components/borrowing/borrowing-manager";
+import { getFinanceBorrowingPageData } from "@/lib/borrowing/queries";
+
+export const instant = false;
 
 export const metadata: Metadata = {
   title: "Peminjaman — Gudang Nimo",
 };
 
-export default function FinanceBorrowingPage() {
-  return (
-    <PagePlaceholder
-      title="Peminjaman & Pengembalian"
-      description="Setujui peminjaman antar-property, verifikasi pengembalian barang, dan pantau laporan utang antar-property."
-      phase="Phase 4 — Inter-Property"
-      icon={ArrowLeftRight}
-      features={[
-        "Meninjau dan menyetujui atau menolak peminjaman antar-property",
-        "Memverifikasi pengembalian barang dari property peminjam",
-        "Melihat sisa kewajiban tiap transaksi dan laporan utang antar-property",
-        "Transparansi riwayat peminjaman untuk seluruh property",
-      ]}
-      backHref="/finance"
-    />
-  );
+export default async function FinanceBorrowingPage() {
+  const { borrowings } = await getFinanceBorrowingPageData();
+  return <BorrowingManager mode="finance" borrowings={borrowings} />;
 }

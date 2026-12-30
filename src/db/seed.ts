@@ -301,6 +301,76 @@ async function seed() {
     const primaryStaffUser = must(userByUsername.get("staff"), "Akun staff gagal dibuat");
 
     // ------------------------------------------------------------------
+    // Kolektor audit trail historis (diisi dari SR, peminjaman, mutasi stok)
+    // ------------------------------------------------------------------
+    type AuditSeed = typeof schema.auditLogs.$inferInsert;
+    const auditEntries: AuditSeed[] = [];
+
+    function actorFor(username: string) {
+      const row = must(userByUsername.get(username), `User ${username} tidak ditemukan`);
+      return { userId: row.id, userName: row.name, userRole: row.role };
+    }
+
+    const adminActor = actorFor("admin");
+    const financeActor = actorFor("finance");
+    const staffActor = actorFor("staff");
+
+    auditEntries.push(
+      {
+        ...financeActor,
+        action: "auth.login",
+        entityType: "session",
+        entityId: financeUser.id,
+        propertyId: null,
+        description: `${financeActor.userName} masuk ke aplikasi sebagai finance.`,
+        metadata: { ip: "10.0.0.14" },
+        createdAt: minutesAgo(now, 95),
+      },
+      {
+        ...financeActor,
+        action: "auth.logout",
+        entityType: "session",
+        entityId: financeUser.id,
+        propertyId: null,
+        description: `${financeActor.userName} keluar dari aplikasi.`,
+        metadata: null,
+        createdAt: minutesAgo(now, 88),
+      },
+      {
+        userId: null,
+        userName: "admin",
+        userRole: null,
+        action: "auth.login_failed",
+        entityType: "session",
+        entityId: null,
+        propertyId: null,
+        description: 'Percobaan login gagal untuk username "admin".',
+        metadata: { ip: "10.0.0.31" },
+        createdAt: minutesAgo(now, 60),
+      },
+      {
+        ...adminActor,
+        action: "auth.login",
+        entityType: "session",
+        entityId: adminUser.id,
+        propertyId: null,
+        description: `${adminActor.userName} masuk ke aplikasi sebagai admin.`,
+        metadata: { ip: "10.0.0.12" },
+        createdAt: minutesAgo(now, 45),
+      },
+      {
+        ...staffActor,
+        action: "auth.login",
+        entityType: "session",
+        entityId: primaryStaffUser.id,
+        propertyId: must(propertyByMockId.get("ubud"), "Property staff tidak ditemukan").id,
+        description: `${staffActor.userName} masuk ke aplikasi sebagai staff.`,
+        metadata: { ip: "10.0.0.27" },
+        createdAt: minutesAgo(now, 120),
+      },
+    );
+
+    // ------------------------------------------------------------------
     // Store Requests (gabungan riwayat staff + antrean Finance, unik per nomor)
     // ------------------------------------------------------------------
     const requestByNumber = new Map<string, DemoRequest>();
@@ -367,6 +437,87 @@ async function seed() {
           };
         }),
       );
+
+      // Jejak audit: pengajuan SR
+      const itemCount = request.items.length;
+      const unitCount = request.items.reduce((sum, item) => sum + item.qty, 0);
+      const srMetadata = {
+        requestNumber: request.number,
+        propertyId: property.id,
+        propertyCode: property.code,
+        department: request.department,
+        itemCount,
+        unitCount,
+        total: request.total,
+      };
+      auditEntries.push({
+        userId: requester.id,
+        userName: requester.name,
+        userRole: requester.role,
+        action: "sr.create",
+        entityType: "store_request",
+        entityId: inserted.id,
+        propertyId: property.id,
+        description: `Mengajukan ${request.number} (${itemCount} produk, ${unitCount} unit).`,
+        metadata: { requestNumber: request.number, total: request.total, itemCount, unitCount },
+        createdAt,
+      });
+
+      if (decided && decidedAt) {
+        if (request.status === "Rejected") {
+          auditEntries.push({
+            ...financeActor,
+            action: "sr.reject",
+            entityType: "store_request",
+            entityId: inserted.id,
+            propertyId: property.id,
+            description: `Menolak ${request.number}. Alasan: ${request.rejectionReason ?? "-"}`,
+            metadata: {
+              ...srMetadata,
+              reason: request.rejectionReason ?? null,
+              newStatus: "Rejected",
+            },
+            createdAt: decidedAt,
+          });
+        } else {
+          auditEntries.push({
+            ...financeActor,
+            action: "sr.approve",
+            entityType: "store_request",
+            entityId: inserted.id,
+            propertyId: property.id,
+            description: `Menyetujui ${request.number} dan mengurangi stok produk terkait.`,
+            metadata: { ...srMetadata, newStatus: "Approved" },
+            createdAt: decidedAt,
+          });
+        }
+
+        if (request.status === "Processing" || request.status === "Completed") {
+          auditEntries.push({
+            ...adminActor,
+            action: "sr.process",
+            entityType: "store_request",
+            entityId: inserted.id,
+            propertyId: property.id,
+            description: `Mulai menyiapkan barang untuk ${request.number}.`,
+            metadata: { requestNumber: request.number, newStatus: "Processing" },
+            createdAt: new Date(decidedAt.getTime() + 60 * 60 * 1000),
+          });
+        }
+
+        if (request.status === "Completed") {
+          auditEntries.push({
+            ...adminActor,
+            action: "sr.complete",
+            entityType: "store_request",
+            entityId: inserted.id,
+            propertyId: property.id,
+            description: `Menyelesaikan ${request.number}; barang telah diserahkan ke pemohon.`,
+            metadata: { requestNumber: request.number, newStatus: "Completed" },
+            createdAt: new Date(decidedAt.getTime() + 4 * 60 * 60 * 1000),
+          });
+        }
+      }
     }
 
     // ------------------------------------------------------------------
@@ -390,7 +541,18 @@ async function seed() {
       const approvedAt = approved
         ? new Date(createdAt.getTime() + 60 * 60 * 1000)
         : null;
+      const dispatched = !["Waiting Approval", "Rejected", "Approved"].includes(
+        borrowing.status,
+      );
+      const dispatchedAt = dispatched
+        ? new Date((approvedAt ?? createdAt).getTime() + 60 * 60 * 1000)
+        : null;
       const returnedAt = borrowing.returnedQty > 0 ? approvedAt ?? createdAt : null;
+      const verifiedQty =
+        borrowing.status === "Pending Return Verification"
+          ? 0
+          : borrowing.returnedQty;
+      const verifiedAt = verifiedQty > 0 ? returnedAt : null;
 
       const [inserted] = await db
         .insert(schema.borrowings)
@@ -403,8 +565,10 @@ async function seed() {
           note: "Peminjaman barang operasional antar-property.",
           approvedById: approved ? financeUser.id : null,
           approvedAt,
+          dispatchedById: dispatched ? adminUser.id : null,
+          dispatchedAt,
           createdAt,
-          updatedAt: returnedAt ?? approvedAt ?? createdAt,
+          updatedAt: returnedAt ?? dispatchedAt ?? approvedAt ?? createdAt,
         })
         .returning({ id: schema.borrowings.id });
 
@@ -417,14 +581,102 @@ async function seed() {
         emoji: product.emoji,
         qty: borrowing.qty,
         returnedQty: borrowing.returnedQty,
-        verifiedQty: borrowing.returnedQty,
+        verifiedQty,
         price: borrowing.price,
         lineTotal: borrowing.price * borrowing.qty,
         returnedAt,
-        verifiedAt: returnedAt,
-        verifiedById: returnedAt ? financeUser.id : null,
+        verifiedAt,
+        verifiedById: verifiedAt ? financeUser.id : null,
         createdAt,
       });
+
+      // Jejak audit: peminjaman antar-property
+      const borrowingMetadata = {
+        borrowingNumber: borrowing.number,
+        fromPropertyId: fromProperty.id,
+        fromPropertyName: borrowing.fromProperty,
+        toPropertyId: toProperty.id,
+        toPropertyName: borrowing.toProperty,
+        sku: borrowing.sku,
+        productName: borrowing.productName,
+        qty: borrowing.qty,
+        returnedQty: borrowing.returnedQty,
+        total: borrowing.total,
+      };
+      auditEntries.push({
+        ...adminActor,
+        action: "borrowing.create",
+        entityType: "borrowing",
+        entityId: inserted.id,
+        propertyId: fromProperty.id,
+        description: `Mengajukan peminjaman ${borrowing.number}: ${borrowing.qty} ${borrowing.unit} ${borrowing.productName} dari ${borrowing.fromProperty} ke ${borrowing.toProperty}.`,
+        metadata: { ...borrowingMetadata, status: borrowing.status },
+        createdAt,
+      });
+
+      const decisionAt = approvedAt ?? new Date(createdAt.getTime() + 60 * 60 * 1000);
+      if (borrowing.status === "Rejected") {
+        auditEntries.push({
+          ...financeActor,
+          action: "borrowing.reject",
+          entityType: "borrowing",
+          entityId: inserted.id,
+          propertyId: fromProperty.id,
+          description: `Menolak peminjaman ${borrowing.number}.`,
+          metadata: { ...borrowingMetadata, reason: "Stok property pemberi sedang dibutuhkan." },
+          createdAt: decisionAt,
+        });
+      } else if (approved && approvedAt) {
+        auditEntries.push({
+          ...financeActor,
+          action: "borrowing.approve",
+          entityType: "borrowing",
+          entityId: inserted.id,
+          propertyId: fromProperty.id,
+          description: `Menyetujui peminjaman ${borrowing.number}.`,
+          metadata: borrowingMetadata,
+          createdAt: approvedAt,
+        });
+      }
+
+      if (dispatched && dispatchedAt) {
+        auditEntries.push({
+          ...adminActor,
+          action: "borrowing.dispatch",
+          entityType: "borrowing",
+          entityId: inserted.id,
+          propertyId: fromProperty.id,
+          description: `Mengeluarkan ${borrowing.qty} ${borrowing.unit} ${borrowing.productName} untuk peminjaman ${borrowing.number}.`,
+          metadata: { ...borrowingMetadata, status: borrowing.status },
+          createdAt: dispatchedAt,
+        });
+      }
+
+      if (borrowing.returnedQty > 0 && returnedAt) {
+        auditEntries.push({
+          ...adminActor,
+          action: "borrowing.return",
+          entityType: "borrowing",
+          entityId: inserted.id,
+          propertyId: fromProperty.id,
+          description: `Mencatat pengembalian ${borrowing.returnedQty} dari ${borrowing.qty} ${borrowing.unit} ${borrowing.productName} untuk ${borrowing.number}.`,
+          metadata: borrowingMetadata,
+          createdAt: returnedAt,
+        });
+      }
+
+      if (verifiedQty > 0 && verifiedAt) {
+        auditEntries.push({
+          ...financeActor,
+          action: "borrowing.verify_return",
+          entityType: "borrowing",
+          entityId: inserted.id,
+          propertyId: fromProperty.id,
+          description: `Memverifikasi pengembalian ${borrowing.number} sebanyak ${verifiedQty} ${borrowing.unit}.`,
+          metadata: borrowingMetadata,
+          createdAt: new Date(verifiedAt.getTime() + 30 * 60 * 1000),
+        });
+      }
     }
 
     // ------------------------------------------------------------------
@@ -451,6 +703,48 @@ async function seed() {
           : movement.type === "Transfer"
             ? "borrowing"
             : null;
+
+      const auditAction =
+        movement.type === "Stock In"
+          ? "stock.in"
+          : movement.type === "Stock Out"
+            ? "stock.out"
+            : movement.type === "Adjustment"
+              ? "stock.adjustment"
+              : null;
+      if (auditAction) {
+        const performer = userByName.get(movement.user) ?? adminUser;
+        const movementAt = parseMockDate(movement.date);
+        const qtyAbs = Math.abs(movement.qty);
+        const description =
+          auditAction === "stock.in"
+            ? `Mencatat Stock In ${qtyAbs} ${product.unit} untuk ${product.name} (${product.sku}); stok ${stockBefore} → ${stockAfter}.`
+            : auditAction === "stock.out"
+              ? `Mencatat Stock Out ${qtyAbs} ${product.unit} untuk ${product.name} (${product.sku}); stok ${stockBefore} → ${stockAfter}.`
+              : `Menyesuaikan stok ${product.name} (${product.sku}) sebesar ${movement.qty > 0 ? "+" : ""}${movement.qty} ${product.unit}; stok ${stockBefore} → ${stockAfter}.`;
+        auditEntries.push({
+          userId: performer.id,
+          userName: performer.name,
+          userRole: performer.role,
+          action: auditAction,
+          entityType: "product",
+          entityId: product.id,
+          propertyId: property.id,
+          description,
+          metadata: {
+            movementType: movement.type,
+            productId: product.id,
+            propertyId: property.id,
+            sku: product.sku,
+            quantity: movement.qty,
+            stockBefore,
+            stockAfter,
+            referenceNumber,
+            note: movement.note,
+          },
+          createdAt: movementAt,
+        });
+      }
 
       return [
         {
@@ -499,15 +793,63 @@ async function seed() {
     await db.insert(schema.notifications).values(notificationValues);
 
     // ------------------------------------------------------------------
-    // Audit log awal
+    // Audit log historis: perubahan produk & property
     // ------------------------------------------------------------------
-    await db.insert(schema.auditLogs).values({
+    const primaryProperty = must(
+      propertyByMockId.get("ubud"),
+      "Property utama tidak ditemukan",
+    );
+    const sampleProduct = productByPropertySku.get(`${primaryProperty.id}:CLN-001`);
+    if (sampleProduct) {
+      auditEntries.push({
+        ...adminActor,
+        action: "product.update",
+        entityType: "product",
+        entityId: sampleProduct.id,
+        propertyId: primaryProperty.id,
+        description: `Memperbarui data produk ${sampleProduct.name} (${sampleProduct.sku}) pada ${primaryProperty.name}.`,
+        metadata: {
+          productId: sampleProduct.id,
+          propertyId: primaryProperty.id,
+          sku: sampleProduct.sku,
+          changes: {
+            price: { from: sampleProduct.price - 3000, to: sampleProduct.price },
+          },
+        },
+        createdAt: parseMockDate("21 Des 2026, 10:15"),
+      });
+    }
+    auditEntries.push({
+      ...adminActor,
+      action: "property.update",
+      entityType: "property",
+      entityId: primaryProperty.id,
+      propertyId: primaryProperty.id,
+      description: `Memperbarui data property ${primaryProperty.name} (${primaryProperty.code}).`,
+      metadata: {
+        propertyId: primaryProperty.id,
+        code: primaryProperty.code,
+        changes: {
+          operationalNote: {
+            from: "-",
+            to: "Shift operasional 07.00–22.00 WITA.",
+          },
+        },
+      },
+      createdAt: parseMockDate("20 Des 2026, 09:10"),
+    });
+
+    // ------------------------------------------------------------------
+    // Audit log awal & seluruh jejak historis
+    // ------------------------------------------------------------------
+    auditEntries.push({
       userId: null,
       userName: "Sistem",
       userRole: null,
       action: "system.seed",
       entityType: "system",
       entityId: null,
+      propertyId: null,
       description: "Seed data awal Gudang Nimo dijalankan.",
       metadata: {
         properties: propertyRows.length,
@@ -517,7 +859,14 @@ async function seed() {
         borrowings: MOCK_BORROWINGS.length,
         stockMovements: movementValues.length,
       },
+      createdAt: now,
     });
+    auditEntries.sort((a, b) => {
+      const timeA = a.createdAt instanceof Date ? a.createdAt.getTime() : 0;
+      const timeB = b.createdAt instanceof Date ? b.createdAt.getTime() : 0;
+      return timeA - timeB;
+    });
+    await db.insert(schema.auditLogs).values(auditEntries);
 
     console.log("Seed selesai:");
     console.log(`  properties      : ${propertyRows.length}`);
@@ -528,6 +877,7 @@ async function seed() {
     console.log(`  borrowings      : ${MOCK_BORROWINGS.length}`);
     console.log(`  stock movements : ${movementValues.length}`);
     console.log(`  notifications   : ${notificationValues.length}`);
+    console.log(`  audit logs      : ${auditEntries.length}`);
     console.log("");
     console.log("Akun utama (password di-hash scrypt di database):");
     console.log("  admin / admin123     → Admin / Storekeeper");

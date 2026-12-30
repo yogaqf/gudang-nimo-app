@@ -12,6 +12,7 @@ import {
   FileBarChart,
   HandCoins,
   Loader2,
+  ScrollText,
   Undo2,
   Wallet,
   X,
@@ -52,8 +53,17 @@ import {
   formatIDR,
   formatNumber,
 } from "@/lib/format";
+import {
+  approveBorrowingAction,
+  rejectBorrowingAction,
+  verifyBorrowingReturnAction,
+} from "@/lib/borrowing/actions";
+import {
+  BORROWING_ACTIVE_STATUSES,
+  isBorrowingDebtStatus,
+  type BorrowingView,
+} from "@/lib/borrowing/types";
 import type { PropertyStockSummary } from "@/lib/inventory/types";
-import { FINANCE_PROPERTY_SUMMARY, MOCK_BORROWINGS } from "@/lib/mock-data";
 import {
   BORROWING_STATUS_CLASS,
   SR_STATUS_CLASS,
@@ -64,24 +74,27 @@ import {
 } from "@/lib/store-requests/actions";
 import type { StoreRequestView } from "@/lib/store-requests/types";
 import { cn } from "@/lib/utils";
-import type { DemoBorrowing } from "@/lib/types";
 
 type QueueAction = "approve" | "reject";
 
 export function FinanceDashboard({
   requests,
   propertySummaries,
+  borrowings,
 }: {
   requests: StoreRequestView[];
   propertySummaries: PropertyStockSummary[];
+  borrowings: BorrowingView[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [propertyScope, setPropertyScope] = useState("all");
 
-  const [borrowings, setBorrowings] = useState<DemoBorrowing[]>(MOCK_BORROWINGS);
-  const [verifiedReturns, setVerifiedReturns] = useState<Set<string>>(
-    () => new Set(),
+  const [borrowRejectTarget, setBorrowRejectTarget] =
+    useState<BorrowingView | null>(null);
+  const [borrowRejectReason, setBorrowRejectReason] = useState("");
+  const [borrowRejectError, setBorrowRejectError] = useState<string | null>(
+    null,
   );
   const [dialogRequest, setDialogRequest] = useState<{
     action: QueueAction;
@@ -135,26 +148,30 @@ export function FinanceDashboard({
       selectedProperty
         ? borrowings.filter(
             (borrowing) =>
-              borrowing.fromProperty === selectedProperty.propertyName ||
-              borrowing.toProperty === selectedProperty.propertyName,
+              borrowing.fromPropertyId === selectedProperty.propertyId ||
+              borrowing.toPropertyId === selectedProperty.propertyId,
           )
         : borrowings,
     [borrowings, selectedProperty],
   );
 
   const pendingReturns = scopedBorrowings.filter(
-    (borrowing) =>
-      borrowing.status === "Pending Return Verification" &&
-      !verifiedReturns.has(borrowing.id),
+    (borrowing) => borrowing.pendingVerifyUnitCount > 0,
   ).length;
   const waitingBorrowings = scopedBorrowings.filter(
     (borrowing) => borrowing.status === "Waiting Approval",
   ).length;
 
   const propertyCards = useMemo(() => {
-    const debtByCode = new Map(
-      FINANCE_PROPERTY_SUMMARY.map((item) => [item.code, item.outstandingDebt]),
-    );
+    const debtByPropertyId = new Map<string, number>();
+    for (const borrowing of borrowings) {
+      if (!isBorrowingDebtStatus(borrowing.status)) continue;
+      debtByPropertyId.set(
+        borrowing.toPropertyId,
+        (debtByPropertyId.get(borrowing.toPropertyId) ?? 0) +
+          borrowing.outstandingValue,
+      );
+    }
     return scopedPropertySummaries.map((prop) => {
       const waitingForProp = queue.filter(
         (req) => req.propertyId === prop.propertyId,
@@ -166,10 +183,10 @@ export function FinanceDashboard({
         inventoryValue: prop.inventoryValue,
         waitingSr: waitingForProp.length,
         waitingValue: waitingForProp.reduce((sum, req) => sum + req.total, 0),
-        outstandingDebt: debtByCode.get(prop.propertyCode) ?? 0,
+        outstandingDebt: debtByPropertyId.get(prop.propertyId) ?? 0,
       };
     });
-  }, [scopedPropertySummaries, queue]);
+  }, [scopedPropertySummaries, queue, borrowings]);
 
   const totalOutstandingDebt = useMemo(
     () =>
@@ -230,31 +247,70 @@ export function FinanceDashboard({
     });
   }
 
-  function decideBorrowing(id: string, decision: "approve" | "reject") {
-    const target = borrowings.find((item) => item.id === id);
-    if (!target) return;
-    setBorrowings((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status: decision === "approve" ? "Approved" : "Rejected" }
-          : item,
-      ),
-    );
-    if (decision === "approve") {
-      toast.success("Peminjaman disetujui (pratinjau)", {
-        description: `${target.number} — Admin/Storekeeper akan memproses pengeluaran barang.`,
+  function handleApproveBorrowing(borrowing: BorrowingView) {
+    startTransition(async () => {
+      const result = await approveBorrowingAction({
+        borrowingId: borrowing.id,
       });
-    } else {
-      toast.error("Peminjaman ditolak (pratinjau)", {
-        description: target.number,
-      });
-    }
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message);
+      router.refresh();
+    });
   }
 
-  function verifyReturn(borrowing: DemoBorrowing) {
-    setVerifiedReturns((prev) => new Set(prev).add(borrowing.id));
-    toast.success("Pengembalian terverifikasi (pratinjau)", {
-      description: `${borrowing.number} — kewajiban property peminjam berkurang.`,
+  function openBorrowRejectDialog(borrowing: BorrowingView) {
+    setBorrowRejectTarget(borrowing);
+    setBorrowRejectReason("");
+    setBorrowRejectError(null);
+  }
+
+  function handleRejectBorrowing() {
+    if (!borrowRejectTarget) return;
+    const trimmed = borrowRejectReason.trim();
+    if (!trimmed) {
+      setBorrowRejectError("Alasan penolakan wajib diisi.");
+      return;
+    }
+    const target = borrowRejectTarget;
+    startTransition(async () => {
+      const result = await rejectBorrowingAction({
+        borrowingId: target.id,
+        reason: trimmed,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message);
+      setBorrowRejectTarget(null);
+      setBorrowRejectReason("");
+      setBorrowRejectError(null);
+      router.refresh();
+    });
+  }
+
+  function verifyReturn(borrowing: BorrowingView) {
+    const items = borrowing.items
+      .filter((item) => item.pendingVerifyQty > 0)
+      .map((item) => ({
+        itemId: item.id,
+        qty: item.pendingVerifyQty,
+      }));
+    if (items.length === 0) return;
+    startTransition(async () => {
+      const result = await verifyBorrowingReturnAction({
+        borrowingId: borrowing.id,
+        items,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message);
+      router.refresh();
     });
   }
 
@@ -279,7 +335,7 @@ export function FinanceDashboard({
     {
       label: "Total utang antar-property",
       value: formatCompactIDR(totalOutstandingDebt),
-      hint: `Pratinjau Fase 4 · ${scopeLabel}`,
+      hint: `Nilai kewajiban belum lunas · ${scopeLabel}`,
       icon: HandCoins,
       className:
         "bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-400",
@@ -287,7 +343,7 @@ export function FinanceDashboard({
     {
       label: "Pengembalian belum diverifikasi",
       value: pendingReturns,
-      hint: `Pratinjau Fase 4 · ${scopeLabel}`,
+      hint: `Menunggu verifikasi Finance · ${scopeLabel}`,
       icon: Undo2,
       className:
         "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
@@ -333,6 +389,12 @@ export function FinanceDashboard({
             <Link href="/finance/reports">
               <FileBarChart />
               Lihat Laporan
+            </Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/finance/audit-trail">
+              <ScrollText />
+              Audit Trail
             </Link>
           </Button>
         </div>
@@ -564,7 +626,7 @@ export function FinanceDashboard({
           <CardHeader>
             <CardTitle>Peminjaman Antar-Property</CardTitle>
             <CardDescription>
-              Pratinjau Fase 4 · menunggu persetujuan Finance
+              Menunggu persetujuan Finance
               {waitingBorrowings > 0 ? ` · ${waitingBorrowings} menunggu` : ""}.
             </CardDescription>
             <CardAction>
@@ -577,9 +639,20 @@ export function FinanceDashboard({
             </CardAction>
           </CardHeader>
           <CardContent className="space-y-3">
-            {borrowings.map((borrowing) => {
-              const remaining = borrowing.qty - borrowing.returnedQty;
+            {scopedBorrowings.length === 0 && (
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-4 text-center text-xs text-muted-foreground">
+                <ArrowLeftRight className="size-3.5 shrink-0" />
+                Belum ada transaksi peminjaman.
+              </div>
+            )}
+            {scopedBorrowings.map((borrowing) => {
+              const dispatched =
+                BORROWING_ACTIVE_STATUSES.includes(borrowing.status) ||
+                borrowing.status === "Settled";
+              const remaining = borrowing.remainingUnitCount;
+              const pendingVerify = borrowing.pendingVerifyUnitCount;
               const waiting = borrowing.status === "Waiting Approval";
+              const firstItem = borrowing.items[0];
               return (
                 <div
                   key={borrowing.id}
@@ -588,16 +661,20 @@ export function FinanceDashboard({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-mono text-xs font-medium">
-                        {borrowing.number}
+                        {borrowing.borrowingNumber}
                       </p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-1 text-sm font-medium">
-                        <span>{borrowing.fromProperty}</span>
+                        <span>{borrowing.fromPropertyName}</span>
                         <ArrowLeftRight className="size-3.5 text-muted-foreground" />
-                        <span>{borrowing.toProperty}</span>
+                        <span>{borrowing.toPropertyName}</span>
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {borrowing.productName} · {borrowing.qty} {borrowing.unit}{" "}
-                        · {formatIDR(borrowing.total)}
+                        {firstItem?.productName ?? "—"}
+                        {borrowing.itemCount > 1
+                          ? ` +${borrowing.itemCount - 1} produk`
+                          : ""}{" "}
+                        · {borrowing.unitCount} unit ·{" "}
+                        {formatIDR(borrowing.total)}
                       </p>
                     </div>
                     <Badge
@@ -611,17 +688,40 @@ export function FinanceDashboard({
                     <span
                       className={cn(
                         "text-xs",
-                        remaining > 0
-                          ? "text-orange-600 dark:text-orange-400"
-                          : "text-emerald-600 dark:text-emerald-400",
+                        dispatched
+                          ? remaining > 0
+                            ? "text-orange-600 dark:text-orange-400"
+                            : pendingVerify > 0
+                              ? "text-violet-600 dark:text-violet-400"
+                              : "text-emerald-600 dark:text-emerald-400"
+                          : "text-muted-foreground",
                       )}
                     >
-                      Sisa kewajiban:{" "}
-                      <span className="font-medium tabular-nums">
-                        {remaining > 0
-                          ? `${formatNumber(remaining)} ${borrowing.unit}`
-                          : "Lunas"}
-                      </span>
+                      {dispatched ? (
+                        remaining > 0 ? (
+                          <>
+                            Sisa kewajiban:{" "}
+                            <span className="font-medium tabular-nums">
+                              {formatNumber(remaining)} unit
+                            </span>
+                          </>
+                        ) : pendingVerify > 0 ? (
+                          <>
+                            <span className="font-medium tabular-nums">
+                              {formatNumber(pendingVerify)} unit
+                            </span>{" "}
+                            menunggu verifikasi Finance
+                          </>
+                        ) : (
+                          "Lunas"
+                        )
+                      ) : borrowing.status === "Rejected" ? (
+                        "Ditolak"
+                      ) : borrowing.status === "Approved" ? (
+                        "Menunggu pengeluaran barang oleh Admin/Storekeeper"
+                      ) : (
+                        "Menunggu persetujuan Finance"
+                      )}
                     </span>
                     {waiting ? (
                       <div className="flex items-center gap-2">
@@ -629,7 +729,8 @@ export function FinanceDashboard({
                           type="button"
                           variant="outline"
                           size="xs"
-                          onClick={() => decideBorrowing(borrowing.id, "reject")}
+                          disabled={isPending}
+                          onClick={() => openBorrowRejectDialog(borrowing)}
                         >
                           <X />
                           Tolak
@@ -637,7 +738,8 @@ export function FinanceDashboard({
                         <Button
                           type="button"
                           size="xs"
-                          onClick={() => decideBorrowing(borrowing.id, "approve")}
+                          disabled={isPending}
+                          onClick={() => handleApproveBorrowing(borrowing)}
                         >
                           <Check />
                           Setujui
@@ -655,79 +757,69 @@ export function FinanceDashboard({
           <CardHeader>
             <CardTitle>Pengembalian Barang</CardTitle>
             <CardDescription>
-              Pratinjau Fase 4 · verifikasi pengembalian dari property peminjam.
+              Verifikasi pengembalian fisik yang sudah dicatat Admin/Storekeeper
+              dari property peminjam.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {MOCK_BORROWINGS.filter(
-              (borrowing) =>
-                borrowing.status === "Pending Return Verification" ||
-                borrowing.status === "Partially Returned",
-            ).map((borrowing) => {
-              const verified = verifiedReturns.has(borrowing.id);
-              const remaining = borrowing.qty - borrowing.returnedQty;
-              const pendingVerification =
-                borrowing.status === "Pending Return Verification";
-              return (
-                <div
-                  key={borrowing.id}
-                  className={cn(
-                    "flex flex-col gap-3 rounded-xl border p-3",
-                    verified && "border-emerald-200 dark:border-emerald-900",
-                  )}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs font-medium">
-                        {borrowing.number}
-                      </p>
-                      <p className="mt-0.5 text-sm font-medium">
-                        {borrowing.productName}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {borrowing.toProperty} → {borrowing.fromProperty} ·{" "}
-                        {borrowing.returnedQty} dari {borrowing.qty}{" "}
-                        {borrowing.unit} dikembalikan
-                      </p>
+            {scopedBorrowings
+              .filter((borrowing) => borrowing.pendingVerifyUnitCount > 0)
+              .map((borrowing) => {
+                const firstItem = borrowing.items[0];
+                return (
+                  <div
+                    key={borrowing.id}
+                    className="flex flex-col gap-3 rounded-xl border p-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-medium">
+                          {borrowing.borrowingNumber}
+                        </p>
+                        <p className="mt-0.5 text-sm font-medium">
+                          {firstItem?.productName ?? "—"}
+                          {borrowing.itemCount > 1
+                            ? ` +${borrowing.itemCount - 1} produk`
+                            : ""}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {borrowing.toPropertyName} →{" "}
+                          {borrowing.fromPropertyName} ·{" "}
+                          {formatNumber(borrowing.returnedUnitCount)} dari{" "}
+                          {formatNumber(borrowing.unitCount)} unit dikembalikan
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className={BORROWING_STATUS_CLASS[borrowing.status]}
+                      >
+                        {borrowing.status}
+                      </Badge>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className={
-                        verified
-                          ? BORROWING_STATUS_CLASS.Settled
-                          : BORROWING_STATUS_CLASS[borrowing.status]
-                      }
-                    >
-                      {verified ? "Terverifikasi" : borrowing.status}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      {verified
-                        ? "Pengembalian sudah diverifikasi Finance. Kewajiban property peminjam lunas."
-                        : pendingVerification
-                          ? "Seluruh barang sudah dikembalikan dan menunggu verifikasi."
-                          : `Sisa kewajiban ${formatNumber(remaining)} ${borrowing.unit} belum dikembalikan.`}
-                    </span>
-                    {pendingVerification && !verified ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        <span className="font-medium text-violet-700 dark:text-violet-300 tabular-nums">
+                          {formatNumber(borrowing.pendingVerifyUnitCount)} unit
+                        </span>{" "}
+                        menunggu verifikasi Finance
+                        {borrowing.remainingUnitCount > 0
+                          ? ` · sisa kewajiban ${formatNumber(borrowing.remainingUnitCount)} unit`
+                          : ""}
+                        .
+                      </span>
                       <Button
                         type="button"
                         size="xs"
+                        disabled={isPending}
                         onClick={() => verifyReturn(borrowing)}
                       >
                         <CircleCheck />
                         Verifikasi
                       </Button>
-                    ) : verified ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                        <CircleCheck className="size-3.5" />
-                        Lunas
-                      </span>
-                    ) : null}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
             {pendingReturns === 0 && (
               <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3 text-center text-xs text-muted-foreground">
                 <CircleCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -847,6 +939,88 @@ export function FinanceDashboard({
                     Tolak SR
                   </Button>
                 )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(borrowRejectTarget)}
+        onOpenChange={(open) => {
+          if (!open) setBorrowRejectTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {borrowRejectTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  Tolak {borrowRejectTarget.borrowingNumber}
+                </DialogTitle>
+                <DialogDescription>
+                  Tuliskan alasan penolakan peminjaman agar Admin/Storekeeper
+                  mengetahui tindak lanjutnya.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2 rounded-xl border bg-muted/30 p-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Property</span>
+                  <span className="text-right text-xs font-medium">
+                    {borrowRejectTarget.fromPropertyName} →{" "}
+                    {borrowRejectTarget.toPropertyName}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Jumlah barang</span>
+                  <span className="text-right text-xs font-medium tabular-nums">
+                    {borrowRejectTarget.itemCount} produk ·{" "}
+                    {borrowRejectTarget.unitCount} unit
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="borrow-reject-dashboard-reason">
+                  Alasan penolakan <span className="text-destructive">*</span>
+                </Label>
+                <Textarea
+                  id="borrow-reject-dashboard-reason"
+                  rows={3}
+                  value={borrowRejectReason}
+                  onChange={(event) => {
+                    setBorrowRejectReason(event.target.value);
+                    if (borrowRejectError) setBorrowRejectError(null);
+                  }}
+                  placeholder="Contoh: Stok property pemberi sedang dibutuhkan untuk operasional sendiri."
+                />
+                {borrowRejectError && (
+                  <p className="text-xs text-destructive">
+                    {borrowRejectError}
+                  </p>
+                )}
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => setBorrowRejectTarget(null)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isPending}
+                  onClick={handleRejectBorrowing}
+                >
+                  {isPending ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <X />
+                  )}
+                  Tolak Peminjaman
+                </Button>
               </DialogFooter>
             </>
           )}

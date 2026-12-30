@@ -62,6 +62,13 @@ export function buildSrNumber(date: Date, departmentCode: string, sequence: numb
   return `SR-${departmentCode}-${year}${month}${day}-${String(sequence).padStart(3, "0")}`;
 }
 
+export function buildBorrowingNumber(date: Date, sequence: number): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `BRW-${year}${month}${day}-${String(sequence).padStart(3, "0")}`;
+}
+
 export function buildSrWhatsAppUrl(params: {
   requestNumber: string;
   propertyName: string;

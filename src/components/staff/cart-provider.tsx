@@ -11,7 +11,6 @@ import {
 } from "react";
 
 import { CartSheet } from "@/components/staff/cart-sheet";
-import { formatDateShort } from "@/lib/format";
 import type {
   CatalogCategory,
   CatalogProduct,
@@ -27,7 +26,7 @@ import {
   type StaffIdentity,
 } from "@/lib/staff-store";
 import { createStoreRequestAction } from "@/lib/store-requests/actions";
-import type { DemoRequest } from "@/lib/types";
+import type { DemoRequest, RequestLine } from "@/lib/types";
 import { toast } from "sonner";
 
 export interface CartLine {
@@ -95,6 +94,7 @@ export function CartProvider({
     () => lines.reduce((total, line) => total + line.qty, 0),
     [lines],
   );
+
   const subtotal = useMemo(
     () => lines.reduce((total, line) => total + line.product.price * line.qty, 0),
     [lines],
@@ -112,11 +112,7 @@ export function CartProvider({
 
   const submitRequest = useCallback(
     async (note: string): Promise<DemoRequest | null> => {
-      if (lines.length === 0) {
-        toast.error("Keranjang masih kosong.");
-        return null;
-      }
-
+      // Gunakan server action DB instead of localStorage
       const result = await createStoreRequestAction({
         note,
         items: lines.map((line) => ({
@@ -125,39 +121,39 @@ export function CartProvider({
         })),
       });
 
-      if (!result.ok || !result.data) {
-        toast.error(
-          result.ok
-            ? "Gagal mengajukan Store Request"
-            : result.error ?? "Gagal mengajukan Store Request",
-        );
+      if (!result.ok) {
+        toast.error(result.error ?? "Gagal mengajukan Store Request");
         return null;
       }
 
+      // Reset cart setelah request berhasil
       clearCart();
 
-      const created = result.data;
+      // Kembalikan data request dari server action
+      const created = result.data!;
+      const requestItems: RequestLine[] = lines.map((line) => ({
+        productId: line.product.id,
+        name: line.product.name,
+        sku: line.product.sku,
+        unit: line.product.unit,
+        categoryId: line.product.categoryId,
+        categoryName: line.product.categoryName ?? "Lainnya",
+        emoji: line.product.emoji,
+        qty: line.qty,
+        price: line.product.price,
+      }));
+
       const request: DemoRequest = {
         id: `sr-db-${created.id}`,
         number: created.requestNumber,
         property: staff.propertyName,
         department: staff.department,
         requester: staff.name,
-        date: formatDateShort(new Date(created.createdAt)),
+        date: new Date().toLocaleDateString("id-ID"),
         status: created.status,
-        note: note.trim(),
-        total: created.total,
-        items: lines.map((line) => ({
-          productId: line.product.id,
-          name: line.product.name,
-          sku: line.product.sku,
-          unit: line.product.unit,
-          categoryId: line.product.categoryId,
-          categoryName: line.product.categoryName,
-          emoji: line.product.emoji,
-          qty: line.qty,
-          price: line.product.price,
-        })),
+        note,
+        total: created.total ?? 0,
+        items: requestItems,
       };
 
       return request;

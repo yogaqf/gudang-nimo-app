@@ -43,6 +43,20 @@
       "when": 1797862221051,
       "tag": "0005_shallow_typhoid_mary",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797974501114,
+      "tag": "0006_cloudy_agent_brand",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797978487403,
+      "tag": "0007_material_leo",
+      "breakpoints": true
     }
   ]
 }

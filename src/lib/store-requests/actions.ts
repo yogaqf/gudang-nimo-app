@@ -366,6 +366,7 @@ export async function createStoreRequestAction(
       action: "sr.create",
       entityType: "store_request",
       entityId: created.id,
+      propertyId: user.propertyId,
       description: `Mengajukan ${created.requestNumber} (${created.itemCount} produk, ${created.unitCount} unit).`,
       metadata: {
         requestNumber: created.requestNumber,
@@ -561,6 +562,7 @@ export async function approveStoreRequestAction(
       return {
         requestId: sr.id,
         requestNumber: sr.requestNumber,
+        propertyId: sr.propertyId,
         newStatus,
       };
     });
@@ -572,6 +574,7 @@ export async function approveStoreRequestAction(
       action: "sr.approve",
       entityType: "store_request",
       entityId: outcome.requestId,
+      propertyId: outcome.propertyId,
       description: `Menyetujui ${outcome.requestNumber} dan mengurangi stok produk terkait.`,
       metadata: { requestNumber: outcome.requestNumber },
     });
@@ -636,6 +639,7 @@ export async function rejectStoreRequestAction(
           id: storeRequests.id,
           requestNumber: storeRequests.requestNumber,
           status: storeRequests.status,
+          propertyId: storeRequests.propertyId,
           requesterId: storeRequests.requesterId,
           department: storeRequests.department,
         })
@@ -675,6 +679,7 @@ export async function rejectStoreRequestAction(
       return {
         requestId: sr.id,
         requestNumber: sr.requestNumber,
+        propertyId: sr.propertyId,
         rejectionReason,
       };
     });
@@ -686,6 +691,7 @@ export async function rejectStoreRequestAction(
       action: "sr.reject",
       entityType: "store_request",
       entityId: outcome.requestId,
+      propertyId: outcome.propertyId,
       description: `Menolak ${outcome.requestNumber}. Alasan: ${outcome.rejectionReason}.`,
       metadata: {
         requestNumber: outcome.requestNumber,
@@ -877,6 +883,7 @@ export async function cancelStoreRequestAction(
       return {
         requestId: sr.id,
         requestNumber: sr.requestNumber,
+        propertyId: sr.propertyId,
         newStatus,
         restocked: shouldRestock,
       };
@@ -889,6 +896,7 @@ export async function cancelStoreRequestAction(
       action: "sr.cancel",
       entityType: "store_request",
       entityId: outcome.requestId,
+      propertyId: outcome.propertyId,
       description: `Membatalkan ${outcome.requestNumber}${outcome.restocked ? " dan mengembalikan stok produk" : ""}.${reason ? ` Alasan: ${reason}.` : ""}`,
       metadata: {
         requestNumber: outcome.requestNumber,
@@ -953,6 +961,7 @@ export async function processStoreRequestAction(
           id: storeRequests.id,
           requestNumber: storeRequests.requestNumber,
           status: storeRequests.status,
+          propertyId: storeRequests.propertyId,
           requesterId: storeRequests.requesterId,
           department: storeRequests.department,
         })
@@ -993,6 +1002,7 @@ export async function processStoreRequestAction(
       return {
         requestId: sr.id,
         requestNumber: sr.requestNumber,
+        propertyId: sr.propertyId,
         newStatus,
       };
     });
@@ -1004,6 +1014,7 @@ export async function processStoreRequestAction(
       action: "sr.process",
       entityType: "store_request",
       entityId: outcome.requestId,
+      propertyId: outcome.propertyId,
       description: `Memulai penyiapan barang untuk ${outcome.requestNumber}.`,
       metadata: { requestNumber: outcome.requestNumber },
     });
@@ -1060,6 +1071,7 @@ export async function completeStoreRequestAction(
           id: storeRequests.id,
           requestNumber: storeRequests.requestNumber,
           status: storeRequests.status,
+          propertyId: storeRequests.propertyId,
           requesterId: storeRequests.requesterId,
           department: storeRequests.department,
           preparedById: storeRequests.preparedById,
@@ -1104,6 +1116,7 @@ export async function completeStoreRequestAction(
       return {
         requestId: sr.id,
         requestNumber: sr.requestNumber,
+        propertyId: sr.propertyId,
         newStatus,
       };
     });
@@ -1115,6 +1128,7 @@ export async function completeStoreRequestAction(
       action: "sr.complete",
       entityType: "store_request",
       entityId: outcome.requestId,
+      propertyId: outcome.propertyId,
       description: `Menyelesaikan penyerahan barang untuk ${outcome.requestNumber}.`,
       metadata: { requestNumber: outcome.requestNumber },
     });
@@ -1240,6 +1254,7 @@ export async function deleteStoreRequestAction(
       return {
         requestId: sr.id,
         requestNumber: sr.requestNumber,
+        propertyId: sr.propertyId,
         status: sr.status,
         restocked: shouldRestock,
       };
@@ -1252,6 +1267,7 @@ export async function deleteStoreRequestAction(
       action: "sr.delete",
       entityType: "store_request",
       entityId: outcome.requestId,
+      propertyId: outcome.propertyId,
       description: `Menghapus Store Request ${outcome.requestNumber} (status: ${outcome.status})${outcome.restocked ? " dan mengembalikan stok" : ""}.`,
       metadata: {
         requestNumber: outcome.requestNumber,

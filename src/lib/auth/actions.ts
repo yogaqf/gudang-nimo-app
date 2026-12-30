@@ -82,6 +82,7 @@ export async function loginAction(input: LoginInput): Promise<LoginResult> {
         username: users.username,
         name: users.name,
         role: users.role,
+        propertyId: users.propertyId,
         passwordHash: users.passwordHash,
         isActive: users.isActive,
       })
@@ -103,6 +104,7 @@ export async function loginAction(input: LoginInput): Promise<LoginResult> {
         userRole: user?.role ?? null,
         action: "auth.login_failed",
         entityType: "session",
+        propertyId: user?.propertyId ?? null,
         description: `Percobaan login gagal untuk username "${username}".`,
         metadata: { ip },
       });
@@ -116,6 +118,7 @@ export async function loginAction(input: LoginInput): Promise<LoginResult> {
         userRole: user.role,
         action: "auth.login_blocked",
         entityType: "session",
+        propertyId: user.propertyId,
         description: `Login ditolak: akun "${username}" dinonaktifkan.`,
         metadata: { ip },
       });
@@ -139,6 +142,7 @@ export async function loginAction(input: LoginInput): Promise<LoginResult> {
       action: "auth.login",
       entityType: "session",
       entityId: user.id,
+      propertyId: user.propertyId,
       description: `${user.name} masuk ke aplikasi sebagai ${user.role}.`,
       metadata: { ip },
     });
@@ -175,6 +179,7 @@ export async function logoutAction(): Promise<void> {
       action: "auth.logout",
       entityType: "session",
       entityId: user.id,
+      propertyId: user.propertyId,
       description: `${user.name} keluar dari aplikasi.`,
     });
   }

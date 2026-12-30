@@ -202,6 +202,7 @@ export async function stockInAction(
       action: "stock.in",
       entityType: "product",
       entityId: product.id,
+      propertyId: product.propertyId,
       description: `Mencatat Stock In ${data.quantity} ${product.unit} untuk ${product.name} (${product.sku}); stok ${stockBefore} → ${stockAfter}.`,
       metadata: {
         movementId,
@@ -329,6 +330,7 @@ export async function stockOutAction(
       action: "stock.out",
       entityType: "product",
       entityId: product.id,
+      propertyId: product.propertyId,
       description: `Mencatat Stock Out ${data.quantity} ${product.unit} untuk ${product.name} (${product.sku}); stok ${stockBefore} → ${stockAfter}. Alasan: ${data.note}`,
       metadata: {
         movementId,
@@ -458,6 +460,7 @@ export async function stockAdjustmentAction(
       action: "stock.adjustment",
       entityType: "product",
       entityId: product.id,
+      propertyId: product.propertyId,
       description: `Menyesuaikan stok ${product.name} (${product.sku}) sebesar ${formatSigned(difference)} ${product.unit}; stok ${stockBefore} → ${stockAfter}. Alasan: ${data.note}`,
       metadata: {
         movementId,

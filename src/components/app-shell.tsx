@@ -554,11 +554,11 @@ function AppShellSidebar({
       <SidebarFooter>
         <div className="rounded-lg border border-dashed bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
           <span className="font-medium text-foreground">
-            Fase 3 · Store Request
+            Fase 6 · Hardening &amp; PWA
           </span>
           <br />
-          Store Request, katalog, mutasi stok &amp; notifikasi tersimpan di
-          database.
+          Audit trail lengkap dengan filter, dukungan PWA/offline, header
+          keamanan, serta halaman error &amp; health check terkelola.
         </div>
       </SidebarFooter>
     </Sidebar>

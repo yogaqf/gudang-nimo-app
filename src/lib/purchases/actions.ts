@@ -328,6 +328,7 @@ export async function createPurchaseAction(
       return {
         purchaseId: insertedPurchase.id,
         purchaseNumber: insertedPurchase.purchaseNumber,
+        propertyId: property.id,
         propertyName: property.name,
         totalAmount,
         itemCount: itemRecords.length,
@@ -342,6 +343,7 @@ export async function createPurchaseAction(
       action: "purchase.create",
       entityType: "purchase",
       entityId: outcome.purchaseId,
+      propertyId: outcome.propertyId,
       description: `Mencatat pembelian ${outcome.purchaseNumber} dari ${data.supplier} (${outcome.itemCount} produk, ${outcome.unitCount} unit, total ${formatIDR(outcome.totalAmount)}).`,
       metadata: {
         purchaseNumber: outcome.purchaseNumber,
@@ -434,6 +436,7 @@ export async function updatePurchaseAction(
     .returning({
       id: purchases.id,
       purchaseNumber: purchases.purchaseNumber,
+      propertyId: purchases.propertyId,
     });
 
   if (!updated) {
@@ -447,6 +450,7 @@ export async function updatePurchaseAction(
     action: "purchase.update",
     entityType: "purchase",
     entityId: updated.id,
+    propertyId: updated.propertyId,
     description: `Memperbarui info pembelian ${updated.purchaseNumber} (supplier: ${data.supplier}).`,
     metadata: {
       purchaseNumber: updated.purchaseNumber,
@@ -570,6 +574,7 @@ export async function deletePurchaseAction(input: {
       action: "purchase.delete",
       entityType: "purchase",
       entityId: outcome.id,
+      propertyId: outcome.propertyId,
       description: `Menghapus pembelian ${outcome.purchaseNumber} (${outcome.supplier}) dan memulihkan stok produk.`,
       metadata: {
         purchaseNumber: outcome.purchaseNumber,
