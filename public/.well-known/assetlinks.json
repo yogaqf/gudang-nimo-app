@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gudangnimo.app",
+      "sha256_cert_fingerprints": [
+        "97:06:CC:A0:02:47:B3:5D:74:A4:8A:35:69:4E:AB:74:8F:79:64:1F:80:36:7F:AE:20:C7:97:30:D6:02:4D:B0"
+      ]
+    }
+  }
+]
